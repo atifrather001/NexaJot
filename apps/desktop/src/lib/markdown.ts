@@ -31,12 +31,19 @@ export function markdownToHtml(md: string): string {
   const lines = md.replace(/\r\n?/g, '\n').split('\n');
   const out: string[] = [];
   let list: 'ul' | 'ol' | 'task' | null = null;
+  // One level of nested checklist items (subtasks), opened inside the last item.
+  let nestedTask = false;
   let para: string[] = [];
   const flushPara = () => {
     if (para.length) out.push(`<p>${para.map(inline).join('<br>')}</p>`);
     para = [];
   };
+  const closeNested = () => {
+    if (nestedTask) out.push('</ul></li>');
+    nestedTask = false;
+  };
   const closeList = () => {
+    closeNested();
     if (list) out.push(list === 'ol' ? '</ol>' : '</ul>');
     list = null;
   };
@@ -87,8 +94,21 @@ export function markdownToHtml(md: string): string {
       out.push(`<h${lvl}>${inline(m[2])}</h${lvl}>`);
     } else if ((m = line.match(/^\s*[-*+]\s+\[([ xX])\]\s?(.*)$/))) {
       flushPara();
-      openList('task');
-      out.push(`<li data-type="taskItem" data-checked="${m[1] !== ' '}"><p>${inline(m[2])}</p></li>`);
+      const indented = /^\s{2,}/.test(line);
+      const item = `<li data-type="taskItem" data-checked="${m[1] !== ' '}"><p>${inline(m[2])}</p></li>`;
+      if (indented && list === 'task' && (nestedTask || out[out.length - 1]?.endsWith('</li>'))) {
+        if (!nestedTask) {
+          // Re-open the parent item and start a sub-checklist inside it.
+          out[out.length - 1] = out[out.length - 1].slice(0, -'</li>'.length);
+          out.push('<ul data-type="taskList">');
+          nestedTask = true;
+        }
+        out.push(item);
+      } else {
+        closeNested();
+        openList('task');
+        out.push(item);
+      }
     } else if ((m = line.match(/^\s*[-*+]\s+(.*)$/)) && !/^(\s*[-*]){3,}$/.test(line)) {
       flushPara();
       openList('ul');

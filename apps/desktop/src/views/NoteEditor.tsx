@@ -368,6 +368,8 @@ function NoteEditorInner(props: { app: App; noteId: string; aiOn: boolean }) {
   }
 
   const encrypted = () => !!(note()?.encrypted || content()?.encrypted);
+  /** Notes made from the built-in "API key" template carry secrets: nudge to encrypt. */
+  const holdsSecret = () => (title() || note()?.title || '').trimStart().startsWith('🔑 API key');
   const saveLabel = () => {
     const s = app.saveState();
     return s === 'saving' ? 'Saving…' : s === 'saved' ? 'Saved' : s === 'error' ? 'Not saved' : '';
@@ -534,6 +536,14 @@ function NoteEditorInner(props: { app: App; noteId: string; aiOn: boolean }) {
             )}
           </Dropdown>
         </div>
+
+        <Show when={!encrypted() && !content.loading && holdsSecret()}>
+          <div class="secret-banner" role="status">
+            <IconLock size={16} />
+            <span>This note holds an API key. Fill it in, then encrypt it so the key is never stored in plain text.</span>
+            <button class="btn btn-sm secret-banner-btn" onClick={() => void doEncrypt()}>Encrypt now</button>
+          </div>
+        </Show>
 
         <Switch>
           <Match when={content.loading}>
