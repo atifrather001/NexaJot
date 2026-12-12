@@ -13,6 +13,7 @@ import { AiPanel } from '../components/AiPanel';
 import { errorMessage } from '../lib/api';
 import { HASHTAG_RE, extractHashtags, getHashtagMode, hashtagSource, isHashtagName } from '../lib/markdown';
 import { htmlToText } from '../lib/html';
+import { imageName, isInlineImage } from '../lib/images';
 import {
   IconBook, IconChevron, IconCloud, IconCopy, IconDownload, IconHistory, IconLock, IconMail, IconMessage, IconMore,
   IconPaperclip, IconShare, IconSparkle, IconStar, IconTag, IconTrash, IconX,
@@ -581,6 +582,17 @@ function NoteEditorInner(props: { app: App; noteId: string; aiOn: boolean }) {
                 onOpenLink={(href) => void app.openNoteLink(href)}
                 onError={(m) => app.toast(m, 'error')}
                 onNotice={(m) => app.toast(m, 'info')}
+                onAttachFiles={async (files) => {
+                  for (const f of files) {
+                    const buf = new Uint8Array(await f.arrayBuffer());
+                    await app.addAttachment(id, f.name || imageName(f), f.type || 'application/octet-stream', Array.from(buf));
+                  }
+                  // Re-open the panel so its list shows the new files.
+                  setPanel(null);
+                  setPanel('attachments');
+                  const what = files.every(isInlineImage) ? 'too large to show in the note' : "not an image that can show in the note";
+                  app.toast(files.length === 1 ? `Added “${files[0].name || 'image'}” as an attachment (${what}).` : `Added ${files.length} files as attachments.`, 'success');
+                }}
                 onBlur={() => void flush().then(fullHashtagSync)}
                 onReady={(e) => { editorInstance = e; setEditorReady(true); }}
                 header={
