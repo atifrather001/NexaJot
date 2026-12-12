@@ -1,6 +1,6 @@
 import { createSignal, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import { Editor as TiptapEditor, Extension } from '@tiptap/core';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { HASHTAG_RE, getHashtagMode, looksLikeMarkdown, markdownToHtml } from '../lib/markdown';
@@ -20,6 +20,7 @@ import {
   IconUnderline, IconUndo, IconX,
 } from './Icons';
 import { isMac, modKeyName } from '../lib/mail';
+import { filesFrom, pastedImages, prepareImage } from '../lib/images';
 
 export interface EditorProps {
   html: string;
@@ -34,6 +35,8 @@ export interface EditorProps {
   onError?: (msg: string) => void;
   /** A short, non-error hint (e.g. why a button did nothing). */
   onNotice?: (msg: string) => void;
+  /** Files dropped/pasted that can't go inline (too large, not an image): add them as attachments. */
+  onAttachFiles?: (files: File[]) => Promise<void>;
   header?: JSX.Element;
   footer?: JSX.Element;
 }
@@ -130,8 +133,6 @@ const FindInNote = Extension.create({
     ];
   },
 });
-
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 /** Plain text for search/snippets; task items get [ ]/[x] markers. */
 function editorText(ed: TiptapEditor): string {
@@ -267,11 +268,31 @@ export function RichEditor(props: EditorProps) {
         handlePaste: (_view, event) => {
           const data = event.clipboardData;
           if (!data) return false;
+          // A screenshot (or a copied image) on the clipboard goes into the note inline.
+          const images = pastedImages(data);
+          if (images.length) {
+            if (editor()?.isActive('codeBlock')) {
+              props.onNotice?.("Images can't go inside a code block. Move the cursor out of it and paste again.");
+              return true;
+            }
+            void insertFiles(images);
+            return true;
+          }
           const html = data.getData('text/html');
           const text = data.getData('text/plain');
           if (html || !text || !looksLikeMarkdown(text)) return false;
           if (editor()?.isActive('codeBlock')) return false;
           editor()?.chain().focus().insertContent(markdownToHtml(text)).run();
+          return true;
+        },
+        // Image files dragged in from Finder / Explorer / a browser land where they're dropped.
+        handleDrop: (view, event, _slice, moved) => {
+          if (moved) return false;
+          const files = filesFrom(event.dataTransfer);
+          if (!files.length) return false;
+          event.preventDefault();
+          const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          void insertFiles(files, at?.pos);
           return true;
         },
         handleDOMEvents: {
@@ -348,18 +369,59 @@ export function RichEditor(props: EditorProps) {
     } else chain().extendMarkRange('link').setLink({ href }).run();
   }
 
+  /**
+   * Put images into the note at `pos` (or the cursor). Big screenshots are re-encoded to
+   * fit the 4 MB inline limit; anything that still doesn't fit, and non-image files, become
+   * attachments when the note offers that.
+   */
+  async function insertFiles(files: File[], pos?: number) {
+    const ed = editor();
+    if (!ed || props.editable === false) return;
+    const nodes: { type: 'image'; attrs: { src: string; alt: string } }[] = [];
+    const attach: File[] = [];
+    let shrunk = 0;
+    for (const file of files) {
+      try {
+        const r = await prepareImage(file);
+        if (r.kind === 'inline') {
+          nodes.push({ type: 'image', attrs: { src: r.src, alt: r.alt } });
+          if (r.shrunk) shrunk++;
+        } else attach.push(file);
+      } catch {
+        attach.push(file);
+      }
+    }
+    if (nodes.length) {
+      const c = ed.chain().focus();
+      (pos !== undefined ? c.insertContentAt(pos, nodes) : c.insertContent(nodes))
+        // The new image ends up selected, so the next paste or keystroke would replace it.
+        // Put the cursor in the line after it instead (adding one if needed).
+        .command(({ tr }) => {
+          const sel = tr.selection;
+          if (!(sel instanceof NodeSelection) || sel.node.type.name !== 'image') return true;
+          const end = sel.to;
+          if (!tr.doc.resolve(end).nodeAfter?.isTextblock) tr.insert(end, ed.schema.nodes.paragraph.create());
+          tr.setSelection(TextSelection.create(tr.doc, end + 1));
+          return true;
+        })
+        .run();
+      if (shrunk) props.onNotice?.(shrunk === 1 ? 'Large image was compressed to fit in the note.' : `${shrunk} large images were compressed to fit in the note.`);
+    }
+    if (!attach.length) return;
+    if (props.onAttachFiles) {
+      try {
+        await props.onAttachFiles(attach);
+      } catch (e) {
+        props.onError?.(`Couldn't add as attachment: ${String(e)}`);
+      }
+    } else props.onError?.('Image is larger than 4 MB. Add it as an attachment instead.');
+  }
+
   function pickImage(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
+    const files = Array.from(input.files ?? []);
     input.value = '';
-    if (!file) return;
-    if (file.size > MAX_IMAGE_BYTES) {
-      props.onError?.('Image is larger than 4 MB. Add it as an attachment instead.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => chain().setImage({ src: reader.result as string, alt: file.name }).run();
-    reader.readAsDataURL(file);
+    if (files.length) void insertFiles(files);
   }
 
   const Btn = (p: { label: string; active?: boolean; onClick: () => void; children: JSX.Element; disabled?: boolean; blocked?: boolean }) => (
