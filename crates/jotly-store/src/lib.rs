@@ -2201,11 +2201,11 @@ mod tests {
         let conn = open(file.path()).unwrap();
         let repo = TemplateRepo::new(&conn);
         let seeded = repo.seed_builtins().unwrap();
-        assert_eq!(seeded, 20);
+        assert_eq!(seeded, 22);
         // Idempotent.
         assert_eq!(repo.seed_builtins().unwrap(), 0);
         let list = repo.list().unwrap();
-        assert_eq!(list.len(), 20);
+        assert_eq!(list.len(), 22);
         assert!(list.iter().all(|t| t.builtin));
         // A built-in template renders its variables.
         let meeting = list.iter().find(|t| t.name == "Meeting notes").unwrap();
@@ -2228,7 +2228,7 @@ mod tests {
         assert_eq!(repo.seed_builtins().unwrap(), 0);
         let list = repo.list().unwrap();
         let todo = list.iter().find(|t| t.name == "To-do list").unwrap();
-        assert!(todo.body.contains("## Today"));
+        assert!(todo.body.contains("## ⭐ Today"));
         assert!(list.iter().any(|t| t.name == "Mine" && t.body == "mine"));
     }
 }

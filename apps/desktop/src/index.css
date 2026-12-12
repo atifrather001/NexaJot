@@ -328,7 +328,21 @@ kbd {
 .icon-btn.blocked { opacity: .4; }
 .new-note-row { display: flex; gap: 6px; }
 .new-note-btn { flex: 1; min-width: 0; height: 38px; border-radius: 19px; font-size: 14px; }
-.new-note-tpl { width: 38px; height: 38px; padding: 0; border-radius: 19px; justify-content: center; flex: none; }
+.new-note-tpl {
+  flex: 1; min-width: 0; height: 38px; padding: 0 10px; border-radius: 19px; justify-content: center; gap: 6px;
+  font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden;
+  background: #fde047; color: #1c1917; border: 1px solid #eab308;
+}
+.new-note-tpl svg { flex: none; }
+.new-note-tpl:hover { background: #facc15; color: #1c1917; }
+.new-note-tpl:focus-visible { outline: 2px solid #ca8a04; outline-offset: 2px; }
+.secret-banner {
+  display: flex; align-items: center; gap: 10px; margin: 8px 16px 0; padding: 8px 12px; border-radius: 8px;
+  background: #fef9c3; color: #713f12; border: 1px solid #fde047; font-size: 13px;
+}
+.secret-banner span { flex: 1; }
+.secret-banner-btn { background: #fde047; color: #1c1917; border: 1px solid #eab308; font-weight: 600; }
+.secret-banner-btn:hover { background: #facc15; }
 
 /* Note list */
 .note-list { flex-shrink: 0; min-width: 0; }

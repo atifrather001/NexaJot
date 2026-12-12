@@ -39,7 +39,7 @@ status: what is verified, what is scaffolded, and what remains.
 | #hashtags become tags | ✅ editor decoration + tag sync in `NoteEditor.tsx` |
 | Markdown paste + .md file/folder import | ✅ `lib/markdown.ts`, Settings → Import |
 | Backup to a cloud-synced folder + restore | ✅ `cloud_backup.rs`, Settings → Cloud backup |
-| Templates | ✅ 20 built-in + user templates |
+| Templates | ✅ 22 built-in + user templates |
 | Quick capture window | ✅ separate `capture` window + global shortcut |
 | Bulk actions / multi-select | ✅ list selection + batch move/delete |
 | Dark default, olive accent, Inter | ✅ tokens + contrast test |

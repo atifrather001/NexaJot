@@ -1,7 +1,7 @@
 //! Note templates and variable substitution.
 //!
 //! Templates support `{{date}}`, `{{time}}`, `{{title}}`, `{{cursor}}` and are
-//! authored in Jotly's own style. The built-in set contains 20 templates.
+//! authored in Jotly's own style. The built-in set contains 22 templates.
 
 use chrono::{DateTime, Local, Utc};
 
@@ -30,7 +30,7 @@ pub fn render_utc(template: &str, title: &str, now: DateTime<Utc>) -> String {
         .replace("{{cursor}}", "")
 }
 
-/// The 20 built-in templates.
+/// The 22 built-in templates.
 pub fn builtin_templates() -> Vec<BuiltinTemplate> {
     vec![
         BuiltinTemplate {
@@ -51,7 +51,7 @@ pub fn builtin_templates() -> Vec<BuiltinTemplate> {
         },
         BuiltinTemplate {
             name: "To-do list",
-            body: "# To-do — {{date}}\n\n## Today\n- [ ] {{cursor}}\n- [ ] \n- [ ] \n\n## This week\n- [ ] \n- [ ] \n\n## Later\n- [ ] \n\n## Notes\n",
+            body: "# To-do — {{date}}\n\n**Project:**  · **Labels:** @work @home\n\n## 📥 Inbox\n- [ ] {{cursor}}Quick capture…\n\n## ⭐ Today\n- [ ] 🔴 **P1** Task name · 📅 today 2:00 PM · @work\n  - [ ] Subtask\n  - [ ] Subtask\n- [ ] 🟠 **P2** Task · 📅 today\n- [ ] 🔵 **P3** Task\n\n## 📅 Upcoming\n- [ ] Task · 📅 Mon 15 Dec · ⏰ deadline Fri 19 Dec\n- [ ] Task · 🔁 every Monday 9 AM\n\n## 🗂 Someday / Later\n- [ ] \n\n## 💬 Notes\n\n## ✅ Completed\n- [x] Example finished task\n\n**Legend:** 🔴 P1 urgent · 🟠 P2 high · 🔵 P3 medium · ⚪ P4 low · 📅 due · ⏰ deadline · 🔁 repeats · @label\n",
         },
         BuiltinTemplate {
             name: "Reading notes",
@@ -110,6 +110,14 @@ pub fn builtin_templates() -> Vec<BuiltinTemplate> {
             body: "# Week of {{date}}\n\n## Top priorities\n- [ ] \n\n## Meetings\n\n## Notes\n",
         },
         BuiltinTemplate {
+            name: "API key",
+            body: "# 🔑 API key — Service name\n\n> 🔒 This note holds a secret. Fill it in, then encrypt it (Jotly shows an Encrypt now button). Never paste keys into unencrypted notes.\n\n| Field | Value |\n| --- | --- |\n| Service / provider | {{cursor}} |\n| Key name / label |  |\n| Environment | Production / Staging / Dev |\n| Secret key |  |\n| Key ID / last 4 | sk-…a1b2 |\n| Stored in vault | e.g. 1Password item, if kept there too |\n| Account / project |  |\n| Owner |  |\n| Scopes / permissions |  |\n| Used by | apps, servers, env var name |\n| Created | {{date}} |\n| Expires / rotate by |  |\n| Dashboard URL |  |\n| Limits / billing |  |\n\n## Rotation log\n| Date | Action (created / rotated / revoked) | By | Notes |\n| --- | --- | --- | --- |\n| {{date}} | Created |  |  |\n\n## How to revoke in an emergency\n1. \n\n## Notes\n",
+        },
+        BuiltinTemplate {
+            name: "Process",
+            body: "# Process — Process name\n\n**Owner:**  · **Version:** 1.0 · **Status:** Draft / Active / Retired · **Last reviewed:** {{date}}\n\n## Purpose\n{{cursor}}\n\n## Scope\n**In scope:** \n**Out of scope:** \n\n## Trigger\nWhen this process starts: \n\n## Roles\n| Role | Who | Responsibility |\n| --- | --- | --- |\n|  |  |  |\n\n## Before you start\n- [ ] Prerequisite / input\n\n## Steps\n1. Step · who · tool · expected result\n2. \n\n## Decisions & exceptions\n- If … then …\n\n## Done when\n- [ ] Output / sign-off\n\n## Tools & links\n- \n\n## Metrics\nTime taken, SLA, error rate: \n\n## Risks & controls\n| Risk | Control |\n| --- | --- |\n|  |  |\n\n## Change history\n| Date | Version | Change | By |\n| --- | --- | --- | --- |\n| {{date}} | 1.0 | Created |  |\n",
+        },
+        BuiltinTemplate {
             name: "Blank note",
             body: "# {{title}}\n\n{{cursor}}\n",
         },
@@ -121,8 +129,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builtin_count_is_twenty() {
-        assert_eq!(builtin_templates().len(), 20);
+    fn builtin_count() {
+        assert_eq!(builtin_templates().len(), 22);
     }
 
     #[test]
@@ -131,10 +139,31 @@ mod tests {
             .into_iter()
             .find(|t| t.name == "To-do list")
             .unwrap();
-        for section in ["## Today", "## This week", "## Later"] {
-            assert!(t.body.contains(section), "missing {section}");
+        for part in [
+            "## 📥 Inbox",
+            "## ⭐ Today",
+            "## 📅 Upcoming",
+            "## ✅ Completed",
+            "  - [ ] Subtask",
+            "P1",
+            "🔁",
+            "@work",
+        ] {
+            assert!(t.body.contains(part), "missing {part}");
         }
-        assert!(t.body.matches("- [ ] ").count() >= 6);
+    }
+
+    #[test]
+    fn api_key_and_process_templates() {
+        let all = builtin_templates();
+        let key = all.iter().find(|t| t.name == "API key").unwrap();
+        assert!(key.body.starts_with("# 🔑 API key"));
+        assert!(key.body.contains("| Secret key |"));
+        assert!(key.body.contains("## Rotation log"));
+        let p = all.iter().find(|t| t.name == "Process").unwrap();
+        for part in ["## Purpose", "## Roles", "## Steps", "## Change history"] {
+            assert!(p.body.contains(part), "missing {part}");
+        }
     }
 
     #[test]
