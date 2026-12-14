@@ -1,7 +1,8 @@
 import { createMemo, createSignal, For, Show, createEffect } from 'solid-js';
 import type { App, Template } from '../stores/app';
 import { markdownToHtml } from '../lib/markdown';
-import { IconSearch, IconTrash, IconX } from './Icons';
+import { isTodoTemplate } from '../lib/todo';
+import { IconPlus, IconSearch, IconTrash, IconX } from './Icons';
 
 /** "New from template" picker: search, preview, use or delete a template. */
 export function TemplatePicker(props: { app: App }) {
@@ -9,10 +10,15 @@ export function TemplatePicker(props: { app: App }) {
   const [q, setQ] = createSignal('');
   const [selId, setSelId] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal(false);
+  const todoOnly = () => app.creationContext() === 'todo';
+  const heading = () => (todoOnly() ? 'New To-do from template' : 'New note from template');
+  const createLabel = () => (todoOnly() ? 'Create To-do' : 'Create note');
 
   const list = createMemo(() => {
     const needle = q().trim().toLowerCase();
-    const all = [...app.templates()].sort((a, b) => Number(a.builtin) - Number(b.builtin) || a.name.localeCompare(b.name));
+    // In the To-do section only To-do templates can be used.
+    const pool = todoOnly() ? app.templates().filter(isTodoTemplate) : app.templates();
+    const all = [...pool].sort((a, b) => Number(a.builtin) - Number(b.builtin) || a.name.localeCompare(b.name));
     return needle ? all.filter((t) => t.name.toLowerCase().includes(needle) || t.body.toLowerCase().includes(needle)) : all;
   });
   const mine = () => list().filter((t) => !t.builtin);
@@ -72,22 +78,22 @@ export function TemplatePicker(props: { app: App }) {
   }
 
   const Item = (t: Template) => (
-    <button
-      class="tpl-item"
-      classList={{ active: selected()?.id === t.id }}
-      onClick={() => setSelId(t.id)}
-      onDblClick={() => void use(t)}
-    >
-      {t.name}
-    </button>
+    <div class="tpl-row" classList={{ active: selected()?.id === t.id }}>
+      <button class="tpl-item" classList={{ active: selected()?.id === t.id }} onClick={() => setSelId(t.id)} onDblClick={() => void use(t)}>
+        {t.name}
+      </button>
+      <button class="tpl-row-create" title={`${createLabel()} from "${t.name}"`} aria-label={`${createLabel()} from ${t.name}`} disabled={busy()} onClick={() => void use(t)}>
+        <IconPlus size={13} /> Create
+      </button>
+    </div>
   );
 
   return (
     <Show when={app.templatePickerOpen()}>
       <div class="dialog-overlay about-overlay" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={onKey}>
-        <div class="tpl" role="dialog" aria-modal="true" aria-label="New note from template">
+        <div class="tpl" role="dialog" aria-modal="true" aria-label={heading()}>
           <div class="about-titlebar">
-            <span>New note from template</span>
+            <span>{heading()}</span>
             <button class="icon-btn" aria-label="Close" onClick={close}><IconX /></button>
           </div>
           <div class="tpl-body">
@@ -121,7 +127,9 @@ export function TemplatePicker(props: { app: App }) {
                       </Show>
                       <span style={{ flex: '1' }} />
                       <button class="btn btn-sm btn-ghost" onClick={close}>Cancel</button>
-                      <button class="btn btn-sm btn-primary" disabled={busy()} onClick={() => void use(t())}>Use template</button>
+                      <button class="btn btn-primary tpl-create" disabled={busy()} onClick={() => void use(t())}>
+                        <IconPlus size={15} /> {createLabel()}
+                      </button>
                     </div>
                   </>
                 )}

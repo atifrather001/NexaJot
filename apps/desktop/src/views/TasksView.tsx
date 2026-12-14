@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import type { App, Task } from '../stores/app';
 import { IconTrash } from '../components/Icons';
 
@@ -50,6 +50,11 @@ export function TasksView(props: { app: App }) {
     }
   }
   onMount(refresh);
+  // "New task" in the sidebar, Ctrl+N or Templates while in Tasks: jump to the add-task box.
+  let titleInput: HTMLInputElement | undefined;
+  const focusNew = () => titleInput?.focus();
+  onMount(() => window.addEventListener('jotly:new-task', focusNew));
+  onCleanup(() => window.removeEventListener('jotly:new-task', focusNew));
 
   const counts = createMemo(() => {
     const c: Record<Bucket, number> = { all: 0, today: 0, upcoming: 0, overdue: 0, nodate: 0, completed: 0 };
@@ -141,7 +146,7 @@ export function TasksView(props: { app: App }) {
             addTask();
           }}
         >
-          <input class="input" style={{ flex: '1', 'min-width': '200px' }} placeholder="Add a task…" aria-label="Task title" value={newTitle()} onInput={(e) => setNewTitle(e.currentTarget.value)} />
+          <input ref={titleInput} class="input" style={{ flex: '1', 'min-width': '200px' }} placeholder="Add a task…" aria-label="Task title" value={newTitle()} onInput={(e) => setNewTitle(e.currentTarget.value)} />
           <input class="input" style={{ width: 'auto' }} type="datetime-local" aria-label="Due date" value={dueDate()} onInput={(e) => setDueDate(e.currentTarget.value)} />
           <select class="select" style={{ height: '36px' }} aria-label="Priority" value={priority()} onChange={(e) => setPriority(e.currentTarget.value)}>
             <option value="high">High</option>

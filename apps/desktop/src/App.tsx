@@ -64,7 +64,7 @@ export function App() {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && !e.shiftKey && e.key.toLowerCase() === 'n') {
         e.preventDefault();
-        app.createNote('', '');
+        void app.newInContext();
         return;
       }
       if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') {

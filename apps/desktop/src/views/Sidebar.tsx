@@ -14,6 +14,9 @@ export function Sidebar(props: { app: App }) {
   const [ssOpen, setSsOpen] = createSignal(true);
 
   const f = () => app.filter();
+  const newLabel = () => ({ todo: 'New To-do', tasks: 'New task', notes: 'New note' })[app.creationContext()];
+  const newTitle = () =>
+    ({ todo: 'New To-do list from the To-do template (Ctrl+N)', tasks: 'Add a task (Ctrl+N)', notes: 'New note (Ctrl+N)' })[app.creationContext()];
   const inNotes = () => app.view() === 'notes';
   const navActive = (v: View) => app.view() === v;
   const pinnedCount = createMemo(() => app.notes().filter((n) => n.pinned).length);
@@ -50,12 +53,19 @@ export function Sidebar(props: { app: App }) {
         </button>
       </div>
       <div class="new-note-row" style={{ padding: '0 12px 8px' }}>
-        <button class="btn btn-primary new-note-btn" onClick={() => app.createNote('', '')}>
-          <IconPlus /> New note
+        <button class="btn btn-primary new-note-btn" title={newTitle()} onClick={() => void app.newInContext()}>
+          <IconPlus /> {newLabel()}
         </button>
-        <button class="btn new-note-tpl" title="New note from a template (Ctrl+Shift+N)" aria-label="New note from template" onClick={() => app.openTemplatePicker()}>
-          <IconNote size={16} /> Templates
-        </button>
+        <Show when={app.creationContext() !== 'tasks'}>
+          <button
+            class="btn new-note-tpl"
+            title={app.creationContext() === 'todo' ? 'New To-do list from a To-do template (Ctrl+Shift+N)' : 'New note from a template (Ctrl+Shift+N)'}
+            aria-label={app.creationContext() === 'todo' ? 'New To-do from template' : 'New note from template'}
+            onClick={() => app.openTemplatePicker()}
+          >
+            <IconNote size={16} /> Templates
+          </button>
+        </Show>
       </div>
 
       <nav class="sidebar-scroll">
