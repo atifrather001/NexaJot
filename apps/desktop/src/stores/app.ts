@@ -4,6 +4,7 @@ import { call as invoke, errorMessage, isTauri } from '../lib/api';
 import { markdownToHtml, parseMarkdownFile } from '../lib/markdown';
 import { htmlToText } from '../lib/html';
 import { buildComposeUrl, normalizeLinkHref, type MailProvider } from '../lib/mail';
+import { TODO_TAG, isTodoTemplate, isTodoTitle } from '../lib/todo';
 
 export type View = 'home' | 'notes' | 'tasks' | 'search' | 'trash' | 'settings';
 
@@ -185,6 +186,7 @@ export type NoteFilter =
   | { kind: 'notebook'; id: string }
   | { kind: 'tag'; id: string }
   | { kind: 'pinned' }
+  | { kind: 'todo' }
   | { kind: 'search'; query: string; ids: string[] };
 
 export type SortKey = 'updated' | 'created' | 'title';
@@ -391,6 +393,18 @@ function useApp() {
     return c;
   }
 
+  /**
+   * To-do notes: tagged #todo (new To-do notes get the tag automatically), or titled
+   * like the To-do template ("To-do — 2026-12-14"), so older To-do notes show up too.
+   */
+  const todoNoteIds = createMemo(() => {
+    const tagIds = new Set(tags.filter((t) => t.name.toLowerCase() === TODO_TAG).map((t) => t.id));
+    const ids = new Set(noteTagPairs().filter((p) => tagIds.has(p.tag_id)).map((p) => p.note_id));
+    for (const n of notes) if (isTodoTitle(n.title)) ids.add(n.id);
+    return ids;
+  });
+  const todoCount = createMemo(() => notes.filter((n) => todoNoteIds().has(n.id)).length);
+
   /** Notes for the middle column: filter → quick search → sort (pinned first). */
   const visibleNotes = createMemo(() => {
     const f = filter();
@@ -400,7 +414,10 @@ function useApp() {
       const ids = new Set(noteTagPairs().filter((p) => p.tag_id === f.id).map((p) => p.note_id));
       list = list.filter((n) => ids.has(n.id));
     } else if (f.kind === 'pinned') list = list.filter((n) => n.pinned);
-    else if (f.kind === 'search') {
+    else if (f.kind === 'todo') {
+      const ids = todoNoteIds();
+      list = list.filter((n) => ids.has(n.id));
+    } else if (f.kind === 'search') {
       const ids = new Set(f.ids);
       list = list.filter((n) => ids.has(n.id));
     }
@@ -427,6 +444,7 @@ function useApp() {
     if (f.kind === 'notebook') return notebooks.find((n) => n.id === f.id)?.name ?? 'Notebook';
     if (f.kind === 'tag') return '#' + (tags.find((t) => t.id === f.id)?.name ?? 'tag');
     if (f.kind === 'pinned') return 'Shortcuts';
+    if (f.kind === 'todo') return 'To-do';
     if (f.kind === 'search') return `Search: ${f.query}`;
     return 'All notes';
   });
@@ -588,6 +606,9 @@ function useApp() {
       setNotes((prev) => [note, ...prev]);
       if (f.kind === 'tag') {
         await setNoteTags(note.id, [f.id]);
+      } else if (f.kind === 'todo') {
+        const t = await createTag(TODO_TAG);
+        await setNoteTags(note.id, [t.id]);
       } else if (f.kind === 'search' || f.kind === 'pinned') {
         setFilter({ kind: 'all' });
       }
@@ -947,7 +968,25 @@ function useApp() {
     const title = titleMatch ? titleMatch[1].trim() : template.name;
     const bodyMd = rendered.replace(/^#\s+.+\n+/, '');
     const html = markdownToHtml(bodyMd);
-    return await createNote(title, htmlToText(html), undefined, html);
+    const note = await createNote(title, htmlToText(html), undefined, html);
+    if (note && isTodoTemplate(template) && filter().kind !== 'todo') {
+      const t = await createTag(TODO_TAG);
+      await setNoteTags(note.id, [...noteTagIds(note.id).filter((x) => x !== t.id), t.id]);
+    }
+    return note;
+  }
+
+  /** New note from the To-do template, shown in the To-do list. */
+  async function createTodoNote() {
+    let list: Template[] = templates;
+    if (!list.length) {
+      await loadTemplates();
+      list = templates;
+    }
+    const tpl = list.find((t) => t.builtin && t.name === 'To-do list') ?? list.find(isTodoTemplate);
+    setFilter({ kind: 'todo' });
+    if (tpl) return await createNoteFromTemplate(tpl);
+    return await createNote('To-do', '');
   }
 
   async function deleteTemplate(id: string) {
@@ -1392,6 +1431,8 @@ function useApp() {
     setTemplates,
     loadTemplates,
     createNoteFromTemplate,
+    createTodoNote,
+    todoCount,
     saveNoteAsTemplate,
     deleteTemplate,
     templatePickerOpen,

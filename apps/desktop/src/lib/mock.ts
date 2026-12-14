@@ -185,6 +185,7 @@ export async function mockInvoke(cmd: string, a: Record<string, any>): Promise<u
     case 'list_templates': return [
       { id: 't1', name: 'Meeting notes', body: '# Meeting notes — {{date}}\n\n## Attendees\n- \n\n## Agenda\n1. \n\n## Action items\n- [ ] ', variables: ['date'], builtin: true, updated: now() },
       { id: 't2', name: 'Daily journal', body: '# Journal — {{date}}\n\n## Grateful for\n- \n\n## Today I will\n- [ ] ', variables: ['date'], builtin: true, updated: now() },
+      { id: 't4', name: 'To-do list', body: '# To-do — {{date}}\n\n## ⭐ Today\n- [ ] Task\n\n## 📅 Upcoming\n- [ ] ', variables: ['date'], builtin: true, updated: now() },
       { id: 't3', name: 'Project plan', body: '# {{title}}\n\n## Goal\n\n## Milestones\n- [ ] \n\n## Risks\n- ', variables: ['title'], builtin: true, updated: now() },
     ];
     case 'render_template':

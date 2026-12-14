@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { App, View } from '../stores/app';
 import { isTauri } from '../lib/api';
 import {
-  IconBook, IconChevron, IconCloud, IconEdit, IconHome, IconMoon, IconNote, IconPlus, IconSearch,
+  IconBook, IconChevron, IconCloud, IconEdit, IconHome, IconListCheck, IconMoon, IconNote, IconPlus, IconSearch,
   IconStar, IconSun, IconTag, IconTasks, IconTrash, IconX,
 } from '../components/Icons';
 
@@ -68,6 +68,32 @@ export function Sidebar(props: { app: App }) {
         <button class="nav-item" classList={{ active: inNotes() && f().kind === 'pinned' }} onClick={() => app.openFilter({ kind: 'pinned' })}>
           <IconStar /> <span class="label">Shortcuts</span> <span class="count">{pinnedCount()}</span>
         </button>
+        <div
+          class="nav-item"
+          classList={{ active: inNotes() && f().kind === 'todo' }}
+          role="button"
+          tabindex="0"
+          title="All your To-do lists in one place"
+          onClick={() => app.openFilter({ kind: 'todo' })}
+          onKeyDown={(e) => e.key === 'Enter' && app.openFilter({ kind: 'todo' })}
+        >
+          <IconListCheck /> <span class="label">To-do</span>
+          <span class="count">{app.todoCount()}</span>
+          <span class="row-actions">
+            <button
+              class="icon-btn"
+              style={{ width: '22px', height: '22px' }}
+              title="New To-do list"
+              aria-label="New To-do list"
+              onClick={(e) => {
+                e.stopPropagation();
+                app.createTodoNote().catch((err) => app.fail('Could not create To-do list', err));
+              }}
+            >
+              <IconPlus size={13} />
+            </button>
+          </span>
+        </div>
         <button class="nav-item" classList={{ active: navActive('tasks') }} onClick={() => app.setView('tasks')}>
           <IconTasks /> <span class="label">Tasks</span>
         </button>
