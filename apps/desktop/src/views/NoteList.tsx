@@ -9,6 +9,8 @@ export function NoteList(props: { app: App }) {
   const tagName = (id: string) => app.tags().find((t) => t.id === id)?.name;
   const nbName = (id?: string) => (id ? app.notebooks().find((n) => n.id === id)?.name : undefined);
   const isSearch = createMemo(() => app.filter().kind === 'search');
+  const isTodo = createMemo(() => app.filter().kind === 'todo');
+  const newTodo = () => app.createTodoNote().catch((e) => app.fail('Could not create To-do list', e));
 
   // Multi-select: Ctrl/Cmd-click toggles, Shift-click picks a range.
   const [picked, setPicked] = createSignal<Set<string>>(new Set());
@@ -181,9 +183,18 @@ export function NoteList(props: { app: App }) {
                 <IconX />
               </button>
             </Show>
-            <button class="icon-btn" title="New note" aria-label="New note" onClick={() => app.createNote('', '')}>
-              <IconPlus />
-            </button>
+            <Show
+              when={isTodo()}
+              fallback={
+                <button class="icon-btn" title="New note" aria-label="New note" onClick={() => app.createNote('', '')}>
+                  <IconPlus />
+                </button>
+              }
+            >
+              <button class="btn btn-primary btn-sm" title="New To-do list from the To-do template" onClick={() => void newTodo()}>
+                <IconPlus size={14} /> New To-do
+              </button>
+            </Show>
           </div>
         </div>
         <Show when={multi()} fallback={
@@ -253,8 +264,13 @@ export function NoteList(props: { app: App }) {
             each={notes()}
             fallback={
               <div class="empty-state" style={{ 'padding-top': '48px' }}>
-                <div>{app.listQuery() || isSearch() ? 'No matching notes.' : 'No notes here yet.'}</div>
-                <Show when={!isSearch()}>
+                <div>{app.listQuery() || isSearch() ? 'No matching notes.' : isTodo() ? 'No To-do lists yet.' : 'No notes here yet.'}</div>
+                <Show when={isTodo() && !app.listQuery()}>
+                  <button class="btn btn-primary btn-sm" onClick={() => void newTodo()}>
+                    New To-do
+                  </button>
+                </Show>
+                <Show when={!isSearch() && !isTodo()}>
                   <button class="btn btn-primary btn-sm" onClick={() => app.createNote('', '')}>
                     New note
                   </button>

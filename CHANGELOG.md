@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.33.0] — 2026-12-14 — To-do in the sidebar
+
+### Added
+- **To-do** in the left pane, under Shortcuts. It lists every To-do list in one
+  place, with a count. **New To-do** (in the list header, or the + on the To-do
+  row) makes a note from the To-do template straight away.
+- To-do notes carry the `#todo` tag, added automatically whenever the To-do
+  template is used. Older To-do notes (titled "To-do …") show up too, untagged.
+
 ## [0.28.0] — 2026-12-10 — Save notes from Claude
 
 ### Added
