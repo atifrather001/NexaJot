@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.35.0] — 2026-12-14 — Create button in templates, "New" follows the section
+
+### Changed
+- The template window has a clear **Create** button: on the highlighted
+  template in the list, and as **Create note** at the bottom. Double-click and
+  Enter still work.
+- The **New** button at the top of the left pane (and Ctrl/Cmd+N) now makes
+  what fits the section you're in: **New To-do** in To-do, **New task** in
+  Tasks (jumps to the add-task box), and a note everywhere else.
+- In To-do, **Templates** only offers To-do templates. In Tasks, the
+  Templates button is hidden, because tasks don't use templates.
+- A note made while Shortcuts is open is added to Shortcuts.
+
 ## [0.33.0] — 2026-12-14 — To-do in the sidebar
 
 ### Added

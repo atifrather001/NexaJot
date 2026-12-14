@@ -609,6 +609,8 @@ function useApp() {
       } else if (f.kind === 'todo') {
         const t = await createTag(TODO_TAG);
         await setNoteTags(note.id, [t.id]);
+      } else if (f.kind === 'pinned' && view() === 'notes') {
+        await setPinned(note.id, true, true);
       } else if (f.kind === 'search' || f.kind === 'pinned') {
         setFilter({ kind: 'all' });
       }
@@ -995,8 +997,29 @@ function useApp() {
   }
   const [templatePickerOpen, setTemplatePickerOpen] = createSignal(false);
   function openTemplatePicker() {
+    // Tasks are not notes: "new" there means a new task, not a template.
+    if (creationContext() === 'tasks') return newInContext();
     void loadTemplates();
     setTemplatePickerOpen(true);
+  }
+
+  /**
+   * What "new" makes in the current left-pane section: a To-do list in To-do,
+   * a task in Tasks, otherwise a note (in the open notebook / tag / Shortcuts).
+   */
+  const creationContext = createMemo<'todo' | 'tasks' | 'notes'>(() => {
+    if (view() === 'tasks') return 'tasks';
+    if (view() === 'notes' && filter().kind === 'todo') return 'todo';
+    return 'notes';
+  });
+  function newInContext() {
+    const c = creationContext();
+    if (c === 'todo') return createTodoNote().catch((e) => fail('Could not create To-do list', e));
+    if (c === 'tasks') {
+      window.dispatchEvent(new CustomEvent('jotly:new-task'));
+      return;
+    }
+    return createNote('', '').catch(() => {});
   }
 
   async function saveNoteAsTemplate(noteId: string, name: string) {
@@ -1433,6 +1456,8 @@ function useApp() {
     createNoteFromTemplate,
     createTodoNote,
     todoCount,
+    creationContext,
+    newInContext,
     saveNoteAsTemplate,
     deleteTemplate,
     templatePickerOpen,

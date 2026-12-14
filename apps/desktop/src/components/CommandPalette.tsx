@@ -47,7 +47,7 @@ export function CommandPalette({ app }: { app: ReturnType<typeof useApp> }) {
   }
 
   const commands = [
-    { label: 'New note', run: () => app.createNote('', '') },
+    { label: 'New note', run: () => void app.newInContext() },
     { label: 'New note from template', run: () => app.openTemplatePicker() },
     { label: 'Go to Home', run: () => app.setView('home') },
     { label: 'Go to all notes', run: () => app.openFilter({ kind: 'all' }) },
