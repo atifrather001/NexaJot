@@ -505,19 +505,108 @@ pub fn server_entry(exe: &Path) -> Value {
     json!({ "command": exe.to_string_lossy(), "args": ["--mcp"] })
 }
 
+/// Read a settings file the way people and editors leave them on Windows:
+/// with a byte-order mark, saved as UTF-16 (Notepad), with `//` or `/* */`
+/// comments, or with trailing commas. An empty file is `{}`. `None` only
+/// when it still isn't JSON.
+pub fn parse_lenient(bytes: &[u8]) -> Option<Value> {
+    let text = decode_text(bytes)?;
+    let text = text.trim_start_matches('\u{feff}');
+    if text.trim().is_empty() {
+        return Some(json!({}));
+    }
+    if let Ok(v) = serde_json::from_str(text) {
+        return Some(v);
+    }
+    // Twice: a comma before a comment and then `}` only shows as trailing
+    // once the comment is gone.
+    serde_json::from_str(&strip_jsonc(&strip_jsonc(text))).ok()
+}
+
+fn decode_text(bytes: &[u8]) -> Option<String> {
+    let utf16 = |b: &[u8], le: bool| -> Option<String> {
+        let units: Vec<u16> = b
+            .chunks_exact(2)
+            .map(|c| {
+                if le {
+                    u16::from_le_bytes([c[0], c[1]])
+                } else {
+                    u16::from_be_bytes([c[0], c[1]])
+                }
+            })
+            .collect();
+        String::from_utf16(&units).ok()
+    };
+    match bytes {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, true),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, false),
+        [0xEF, 0xBB, 0xBF, rest @ ..] => Some(String::from_utf8_lossy(rest).into_owned()),
+        // UTF-16 without a mark: every other byte is zero for ASCII text.
+        [a, 0, ..] if *a != 0 && bytes.len().is_multiple_of(2) => utf16(bytes, true),
+        _ => Some(String::from_utf8_lossy(bytes).into_owned()),
+    }
+}
+
+/// Remove comments and trailing commas, leaving strings untouched.
+fn strip_jsonc(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '"' {
+            out.push(c);
+            i += 1;
+            while i < chars.len() {
+                out.push(chars[i]);
+                if chars[i] == '\\' && i + 1 < chars.len() {
+                    out.push(chars[i + 1]);
+                    i += 2;
+                    continue;
+                }
+                if chars[i] == '"' {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+        } else if c == '/' && chars.get(i + 1) == Some(&'/') {
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+        } else if c == '/' && chars.get(i + 1) == Some(&'*') {
+            i += 2;
+            while i < chars.len() && !(chars[i] == '*' && chars.get(i + 1) == Some(&'/')) {
+                i += 1;
+            }
+            i += 2;
+        } else if c == ',' {
+            let mut j = i + 1;
+            while j < chars.len() && chars[j].is_whitespace() {
+                j += 1;
+            }
+            if !matches!(chars.get(j), Some('}') | Some(']')) {
+                out.push(c);
+            }
+            i += 1;
+        } else {
+            out.push(c);
+            i += 1;
+        }
+    }
+    out
+}
+
 /// Add (or update) Jotly in one Claude Desktop settings file, keeping
 /// everything else in it. The old file is kept as `*.json.jotly-backup`.
 pub fn add_to_claude_config(path: &Path, exe: &Path) -> Result<(), String> {
     let mut cfg: Value = match std::fs::read(path) {
-        Ok(bytes) if !bytes.iter().all(|b| b.is_ascii_whitespace()) => {
-            serde_json::from_slice(&bytes).map_err(|_| {
-                format!(
-                    "Claude's settings file isn't valid JSON, so Jotly left it alone: {}",
-                    path.display()
-                )
-            })?
-        }
-        Ok(_) => json!({}),
+        Ok(bytes) => parse_lenient(&bytes).ok_or_else(|| {
+            format!(
+                "Claude's settings file isn't valid JSON, so Jotly left it alone: {}",
+                path.display()
+            )
+        })?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
         Err(e) => return Err(format!("Couldn't read {}: {e}", path.display())),
     };
@@ -551,7 +640,7 @@ pub fn add_to_claude_config(path: &Path, exe: &Path) -> Result<(), String> {
 fn claude_config_has(path: &Path, exe: &Path) -> bool {
     std::fs::read(path)
         .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .and_then(|b| parse_lenient(&b))
         .map(|v| v["mcpServers"][SERVER_NAME] == server_entry(exe))
         .unwrap_or(false)
 }
@@ -632,7 +721,8 @@ pub fn claude_connector_info() -> Result<ClaudeConnectorInfo, String> {
         config_path: targets.first().map(|p| p.display().to_string()),
         config_paths: targets.iter().map(|p| p.display().to_string()).collect(),
         claude_found,
-        added: claude_found && targets.iter().all(|p| claude_config_has(p, &exe)),
+        // The first file is the one Claude reads now; old leftovers don't count.
+        added: claude_found && targets.first().is_some_and(|p| claude_config_has(p, &exe)),
         warning: exe_location_warning(&exe),
         last_used: data_dir().and_then(|d| last_lines(&d.join(LOG_FILE), 1)),
         claude_log: claude_log_tail(&homes),
@@ -650,12 +740,23 @@ pub fn claude_connector_add() -> Result<Vec<String>, String> {
     if targets.is_empty() {
         return Err("Couldn't find where Claude Desktop keeps its settings.".into());
     }
+    // Older Claude versions' files may linger; one Jotly can't read must not
+    // stop it from setting up the file Claude reads now (the first one).
     let mut done = Vec::new();
+    let mut first_err = None;
     for p in targets {
-        add_to_claude_config(&p, &exe)?;
-        done.push(p.display().to_string());
+        match add_to_claude_config(&p, &exe) {
+            Ok(()) => done.push(p.display().to_string()),
+            Err(e) => {
+                tracing::warn!("Claude settings not updated: {e}");
+                first_err.get_or_insert(e);
+            }
+        }
     }
-    Ok(done)
+    match (done.is_empty(), first_err) {
+        (true, Some(e)) => Err(e),
+        _ => Ok(done),
+    }
 }
 
 #[cfg(test)]
@@ -840,6 +941,40 @@ mod tests {
         let log = std::fs::read_to_string(dir.path().join(LOG_FILE)).unwrap();
         assert!(log.contains("save_note ok"), "{log}");
         assert!(!log.contains("Some words"));
+    }
+
+    #[test]
+    fn reads_settings_files_as_windows_leaves_them() {
+        assert_eq!(parse_lenient(b""), Some(json!({})));
+        assert_eq!(parse_lenient(b"  \r\n"), Some(json!({})));
+        let bom = [&[0xEF, 0xBB, 0xBF][..], br#"{"a":1}"#].concat();
+        assert_eq!(parse_lenient(&bom).unwrap()["a"], 1);
+        let jsonc = br#"{
+  // my servers
+  "mcpServers": {
+    "x": { "command": "C:\\a // not a comment", "args": ["/*keep*/",], }, /* old */
+  },
+}"#;
+        let v = parse_lenient(jsonc).unwrap();
+        assert_eq!(v["mcpServers"]["x"]["command"], "C:\\a // not a comment");
+        assert_eq!(v["mcpServers"]["x"]["args"][0], "/*keep*/");
+        // Notepad's "Unicode" (UTF-16 LE with a mark).
+        let mut u16le = vec![0xFF, 0xFE];
+        for u in r#"{"b":2}"#.encode_utf16() {
+            u16le.extend_from_slice(&u.to_le_bytes());
+        }
+        assert_eq!(parse_lenient(&u16le).unwrap()["b"], 2);
+        assert!(parse_lenient(b"{oops").is_none());
+
+        // Such a file gets Jotly added, keeping what was there.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("claude_desktop_config.json");
+        std::fs::write(&path, &bom).unwrap();
+        let exe = PathBuf::from("/x/jotly-desktop");
+        add_to_claude_config(&path, &exe).unwrap();
+        assert!(claude_config_has(&path, &exe));
+        let v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(v["a"], 1);
     }
 
     #[test]
