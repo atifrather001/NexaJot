@@ -5,7 +5,7 @@
 //! `Origin`; anything else is rejected before any note is created.
 //!
 //! The port and token are saved in `clipper.json` in the app data folder, so a
-//! paired extension keeps working after Jotly restarts. The pairing code shown
+//! paired extension keeps working after NexaJot restarts. The pairing code shown
 //! in Settings is the first 8 characters of the token.
 //!
 //! The same channel also serves local apps on this computer, such as the
@@ -49,7 +49,7 @@ pub struct ClipState {
 
 /// Port tried first on a new install, so most people see the same number.
 pub const DEFAULT_PORT: u16 = 48613;
-/// Wrong pairing codes allowed before pairing is refused until Jotly restarts.
+/// Wrong pairing codes allowed before pairing is refused until NexaJot restarts.
 pub const MAX_PAIR_FAILURES: u32 = 20;
 /// Largest note body accepted from Claude (`POST /notes`).
 pub const NOTE_BODY_LIMIT: usize = 64 * 1024 * 1024;
@@ -476,7 +476,7 @@ fn persist_note(
                 let names: Vec<_> = list.iter().map(|n| format!("\"{}\"", n.name)).collect();
                 return Ok(Err(if names.is_empty() {
                     format!(
-                        "There is no notebook named \"{wanted}\", and Jotly has no notebooks yet."
+                        "There is no notebook named \"{wanted}\", and NexaJot has no notebooks yet."
                     )
                 } else {
                     format!(
@@ -919,7 +919,7 @@ mod tests {
             .await;
             assert_eq!(status, StatusCode::UNAUTHORIZED);
         }
-        // Even the right code is refused now, until Jotly restarts.
+        // Even the right code is refused now, until NexaJot restarts.
         let (status, _) = call(
             &app,
             Method::POST,

@@ -31,7 +31,7 @@ export function LockScreen(props: { app: App }) {
       <div class="card" style={{ width: '360px' }}>
         <div class="flex items-center gap-2 mb-4">
           <img src="/jotly-logo.png" alt="" width="32" height="32" style={{ 'border-radius': '7px' }} />
-          <span style={{ 'font-weight': 700, 'font-size': '18px' }}>Jotly</span>
+          <span style={{ 'font-weight': 700, 'font-size': '18px' }}>NexaJot</span>
         </div>
         <div class="text-sm text-fg-muted mb-3">Library locked. Enter your passphrase to unlock.</div>
         <input

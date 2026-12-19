@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.36.0] — 2026-12-19 — NexaJot, Idea and Business card templates
+
+### Changed
+- **Jotly is now NexaJot** (NexaJot by NexaSecureAI): app name, window, menus,
+  About, installers, web clipper and Claude connector text. Your notes,
+  settings, backups and shared notebooks carry over: the app keeps the same data
+  folder, and the cloud folders it uses are still called `Jotly` and
+  `Jotly Backup` so other computers keep syncing.
+
+### Added
+- **Idea** template: one-liner, problem, who it's for, solution, why now, a
+  lean canvas, an ICE score, riskiest assumptions and next experiments. Notes
+  made from it get the `#idea` tag.
+- **Business card** template: take a photo of a card with the camera (or
+  choose, paste or drop a photo) and NexaJot reads it on this computer, fills
+  in name, job title, company, phones, email, website, LinkedIn and address,
+  and saves it as a contact note with the card photo. Tags are suggested:
+  `#contact`, `#business-card`, the company, the role (for example `#sales`,
+  `#executive`, `#engineering`), the city and `#follow-up`. You can check the
+  fields and tags first, fill it in by hand instead, and also add the contact to
+  the computer's Contacts app (vCard). Also in the command palette: *Scan a
+  business card*.
+
 ## [0.35.0] — 2026-12-14 — Create button in templates, "New" follows the section
 
 ### Changed

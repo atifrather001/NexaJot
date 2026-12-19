@@ -31,11 +31,11 @@ function seed(): Db {
   const tag1 = { id: uid(), name: 'ideas', parent_id: null, color: null, updated: t, deleted_at: null };
   const tag2 = { id: uid(), name: 'todo', parent_id: null, color: null, updated: t, deleted_at: null };
   const welcomeHtml =
-    '<p>Jotly keeps your notes <strong>on your device</strong>. Try the toolbar above: <em>headings</em>, lists, checklists, tables, links and code.</p>' +
+    '<p>NexaJot keeps your notes <strong>on your device</strong>. Try the toolbar above: <em>headings</em>, lists, checklists, tables, links and code.</p>' +
     '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Create your first note</p></li><li data-type="taskItem" data-checked="false"><p>Organise notes into notebooks</p></li><li data-type="taskItem" data-checked="false"><p>Tag notes and find them with search</p></li></ul>' +
     '<blockquote><p>Tip: press <code>Ctrl/⌘ K</code> to jump to any note.</p></blockquote>';
   const n1 = {
-    id: uid(), notebook_id: nb1.id, title: 'Welcome to Jotly', body_html: welcomeHtml,
+    id: uid(), notebook_id: nb1.id, title: 'Welcome to NexaJot', body_html: welcomeHtml,
     body_text: htmlToText(welcomeHtml), created: t, updated: t, pinned: true, encrypted: false, deleted_at: null,
   };
   const meetHtml = '<h3>Agenda</h3><ol><li><p>Roadmap review</p></li><li><p>Budget</p></li></ol><p>Follow up with the team on Friday.</p>';
@@ -186,6 +186,8 @@ export async function mockInvoke(cmd: string, a: Record<string, any>): Promise<u
       { id: 't1', name: 'Meeting notes', body: '# Meeting notes — {{date}}\n\n## Attendees\n- \n\n## Agenda\n1. \n\n## Action items\n- [ ] ', variables: ['date'], builtin: true, updated: now() },
       { id: 't2', name: 'Daily journal', body: '# Journal — {{date}}\n\n## Grateful for\n- \n\n## Today I will\n- [ ] ', variables: ['date'], builtin: true, updated: now() },
       { id: 't4', name: 'To-do list', body: '# To-do — {{date}}\n\n## ⭐ Today\n- [ ] Task\n\n## 📅 Upcoming\n- [ ] ', variables: ['date'], builtin: true, updated: now() },
+      { id: 't5', name: 'Idea', body: '# 💡 Idea name\n\n#idea · **Status:** 🌱 Raw · **Captured:** {{date}}\n\n## 🎯 Problem\n\n## 💡 Solution\n\n## 📊 ICE score\n| Impact | Confidence | Ease | Score |\n| --- | --- | --- | --- |\n|  |  |  |  |\n', variables: ['date'], builtin: true, updated: now() },
+      { id: 't6', name: 'Business card', body: '# 📇 Full name\n\n#contact #business-card\n\n## 📇 Contact details\n| Field | Value |\n| --- | --- |\n| Name |  |\n| Company |  |\n| ✉️ Email |  |\n', variables: ['date'], builtin: true, updated: now() },
       { id: 't3', name: 'Project plan', body: '# {{title}}\n\n## Goal\n\n## Milestones\n- [ ] \n\n## Risks\n- ', variables: ['title'], builtin: true, updated: now() },
     ];
     case 'render_template':
@@ -214,8 +216,9 @@ export async function mockInvoke(cmd: string, a: Record<string, any>): Promise<u
       }
       return done({ notes: docs.length, tags: 0, attachments: 0, warnings: [] });
     }
-    case 'export_note_cmd': return `~/Downloads/Jotly/${find(a.noteId).title || 'Untitled'}.${a.format}`;
-    case 'export_library_cmd': return `~/Downloads/Jotly/jotly-library.${a.format}`;
+    case 'export_note_cmd': return `~/Downloads/NexaJot/${find(a.noteId).title || 'Untitled'}.${a.format}`;
+    case 'save_contact_vcard': return `~/Downloads/NexaJot/${a.name || 'Contact'}.vcf`;
+    case 'export_library_cmd': return `~/Downloads/NexaJot/jotly-library.${a.format}`;
     case 'export_note_markdown_cmd': case 'export_json_backup_cmd': return a.outputDir ?? a.outputPath ?? '';
     case 'create_backup_cmd': return { path: 'demo-backup.sqlite', created_at: now(), size: JSON.stringify(db).length };
     case 'list_backups_cmd': return [];

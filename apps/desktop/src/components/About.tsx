@@ -20,7 +20,7 @@ const IconFile = () => (
   </svg>
 );
 
-/** "About Jotly" window, opened from Settings or by clicking the logo. */
+/** "About NexaJot" window, opened from Settings or by clicking the logo. */
 export function AboutDialog(props: { app: App }) {
   const app = props.app;
   const [info] = createResource(() => app.aboutOpen() || undefined, () => app.appInfo());
@@ -32,7 +32,7 @@ export function AboutDialog(props: { app: App }) {
     if (!i) return '';
     const arch = i.arch === 'x86_64' ? 'x64' : i.arch === 'aarch64' ? 'arm64' : i.arch;
     return [
-      `Jotly ${i.version}`,
+      `NexaJot ${i.version}`,
       `Tauri ${i.tauri}${i.webview ? ` · WebView ${i.webview}` : ''}`,
       `${i.os}${arch ? ` (${arch})` : ''}`,
     ].join('\n');
@@ -75,8 +75,8 @@ export function AboutDialog(props: { app: App }) {
             }
           >
             <div class="about-body">
-              <img class="about-logo" src="/jotly-logo.png" alt="Jotly logo" width="128" height="128" />
-              <h2 id="about-title" class="about-name">Jotly</h2>
+              <img class="about-logo" src="/jotly-logo.png" alt="NexaJot logo" width="128" height="128" />
+              <h2 id="about-title" class="about-name">NexaJot</h2>
               <div class="about-version">Version {info()?.version ?? '…'}</div>
               <div class="about-by">An App by NexaSecure Cloud and AI</div>
               <p class="about-desc">

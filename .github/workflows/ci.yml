@@ -1,4 +1,4 @@
-name: Jotly CI
+name: NexaJot CI
 
 on:
   push:
@@ -133,7 +133,7 @@ jobs:
         shell: bash
         run: |
           exe=target/release/jotly-desktop.exe
-          [ -f "$exe" ] || exe="target/release/Jotly by NexaSecureAI.exe"
+          [ -f "$exe" ] || exe="target/release/NexaJot by NexaSecureAI.exe"
           ls target/release/*.exe
           node scripts/mcp-smoke.mjs "$exe"
       - uses: actions/upload-artifact@v4

@@ -1,12 +1,12 @@
-# Jotly by NexaSecureAI
+# NexaJot by NexaSecureAI
 
 Offline-first, privacy-focused note-taking and personal knowledge app for macOS and Windows.
 
 Built with **Tauri 2.x**, **Rust**, **SolidJS**, **SQLite**, and **ProseMirror**. No Electron, no Chromium.
 
 ## Product identity
-- App name: **Jotly**
-- Full name: **Jotly by NexaSecureAI**
+- App name: **NexaJot**
+- Full name: **NexaJot by NexaSecureAI** (formerly Jotly; existing notes, settings and shared notebooks carry over)
 - Publisher: **NexaSecureAI**
 - Bundle id: `com.nexasecureai.jotly`
 
@@ -27,15 +27,15 @@ localStorage.
 For hot-reload dev mode, tests, budget checks and troubleshooting see
 [docs/user/running.md](docs/user/running.md).
 
-## Browser extension: Jotly Web Clipper
+## Browser extension: NexaJot Web Clipper
 
-Save web pages to Jotly from your browser. The extension lives in
+Save web pages to NexaJot from your browser. The extension lives in
 [`apps/clipper`](apps/clipper) and works with Chrome, Edge, Brave, Firefox and
 Safari (Manifest V3).
 
 ### What it does
 
-Click the Jotly icon in the toolbar, pick a mode and click **Clip to Jotly**.
+Click the NexaJot icon in the toolbar, pick a mode and click **Clip to NexaJot**.
 **Alt+Shift+J** clips the current article without opening the popup.
 
 | Mode | What it saves |
@@ -61,26 +61,26 @@ the Mac App Store yet. Load it from a copy of this repository:
 | Firefox | Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `apps/clipper/manifest.json`. Firefox removes temporary add-ons when it quits. |
 | Safari (Mac) | Needs Xcode. Run `xcrun safari-web-extension-converter apps/clipper`, build and run the project it creates, then turn on the extension in Safari → Settings → Extensions. |
 
-### How it connects to Jotly
+### How it connects to NexaJot
 
 The extension sends each clip to the first of these that works:
 
-1. **The Jotly app on the same computer.** Open Jotly → **Settings → Web
+1. **The NexaJot app on the same computer.** Open NexaJot → **Settings → Web
    clipper** to see the port (usually 48613) and the pairing code. In the
-   extension, right-click the Jotly icon → **Options**, enter both and click
-   **Pair**. You only do this once: the port and code stay the same when Jotly
+   extension, right-click the NexaJot icon → **Options**, enter both and click
+   **Pair**. You only do this once: the port and code stay the same when NexaJot
    restarts. The app listens on `127.0.0.1` only, so nothing is reachable from
    the network, and it accepts requests only from browser extensions and
    apps on this computer that carry the paired token (web pages are refused). After 20 wrong pairing codes it stops accepting
-   pairing until Jotly restarts.
-2. **Your Jotly sync server**, if you entered its address and a token in the
+   pairing until NexaJot restarts.
+2. **Your NexaJot sync server**, if you entered its address and a token in the
    extension's Settings ([self-hosting guide](docs/self-hosting.md)).
 3. **A queue in the browser** when neither is reachable, for example while
-   Jotly is closed. Queued clips are sent when the browser starts, every
+   NexaJot is closed. Queued clips are sent when the browser starts, every
    minute, or when you click **Flush queue** in Settings. They are never
    dropped after a failed send.
 
-If another program already uses port 48613, Jotly picks a free port, keeps it
+If another program already uses port 48613, NexaJot picks a free port, keeps it
 for later launches and shows it in Settings; pair the extension again with
 that port.
 
@@ -88,9 +88,9 @@ More detail for developers is in [`apps/clipper/README.md`](apps/clipper/README.
 
 ## Save notes from Claude
 
-Jotly works as a connector for **Claude Desktop**: ask Claude "save this to
-Jotly" and the note appears in Jotly, in the notebook you name. Set it up in
-Jotly → **Settings → Claude → Add Jotly to Claude Desktop**, then restart
+NexaJot works as a connector for **Claude Desktop**: ask Claude "save this to
+NexaJot" and the note appears in NexaJot, in the notebook you name. Set it up in
+NexaJot → **Settings → Claude → Add NexaJot to Claude Desktop**, then restart
 Claude Desktop. Step-by-step guide: [docs/user/claude.md](docs/user/claude.md).
 
 ## Status
@@ -125,7 +125,7 @@ cargo run -p jotly-bench --release      # section-2 budgets
 ```
 
 ## License
-Jotly is free and open source under the [MIT License](LICENSE). © 2026 NexaSecure Cloud and AI.
+NexaJot is free and open source under the [MIT License](LICENSE). © 2026 NexaSecure Cloud and AI.
 
 All dependencies are permissive (MIT, Apache-2.0, BSD, ISC, MPL-2.0, OFL). No GPL/AGPL code in the shipped client. See `THIRD_PARTY_LICENSES.md` (generated in CI).
 

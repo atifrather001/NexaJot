@@ -26,7 +26,7 @@ export function Sidebar(props: { app: App }) {
   });
 
   async function newNotebook() {
-    const name = await app.promptText('New notebook', { placeholder: 'Notebook name', message: 'Saved in your Jotly library on this computer, and copied to your backup folder (for example OneDrive) when cloud backup is on.', confirmLabel: 'Create' });
+    const name = await app.promptText('New notebook', { placeholder: 'Notebook name', message: 'Saved in your NexaJot library on this computer, and copied to your backup folder (for example OneDrive) when cloud backup is on.', confirmLabel: 'Create' });
     if (!name) return;
     const nb = await app.createNotebook(name);
     app.openFilter({ kind: 'notebook', id: nb.id });
@@ -39,8 +39,8 @@ export function Sidebar(props: { app: App }) {
   return (
     <aside class="sidebar" aria-label="Navigation">
       <div class="flex items-center" style={{ gap: '10px', padding: '14px 16px 10px' }}>
-        <img src="/jotly-logo.png" alt="" width="28" height="28" style={{ 'border-radius': '7px', cursor: 'pointer' }} title="About Jotly" onClick={() => app.openAbout()} />
-        <span style={{ 'font-weight': 700, 'font-size': '17px', 'letter-spacing': '-0.01em', flex: '1' }}>Jotly</span>
+        <img src="/jotly-logo.png" alt="" width="28" height="28" style={{ 'border-radius': '7px', cursor: 'pointer' }} title="About NexaJot" onClick={() => app.openAbout()} />
+        <span style={{ 'font-weight': 700, 'font-size': '17px', 'letter-spacing': '-0.01em', flex: '1' }}>NexaJot</span>
         <button
           class="icon-btn"
           title={app.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}

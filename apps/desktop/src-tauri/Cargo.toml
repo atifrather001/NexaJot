@@ -2,7 +2,7 @@
 name = "jotly-desktop"
 version = "0.1.0"
 edition = "2021"
-description = "Jotly desktop app (Tauri 2.x shell)"
+description = "NexaJot desktop app (Tauri 2.x shell)"
 
 [dependencies]
 tauri = { version = "2.13", default-features = false, features = ["wry", "tray-icon", "tracing"] }

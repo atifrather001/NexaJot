@@ -1,13 +1,13 @@
-//! Jotly as a connector for Claude Desktop (and other MCP apps on this computer).
+//! NexaJot as a connector for Claude Desktop (and other MCP apps on this computer).
 //!
-//! Started as `Jotly --mcp`, the app does not open a window. It speaks the
+//! Started as `NexaJot --mcp`, the app does not open a window. It speaks the
 //! Model Context Protocol over stdin/stdout (one JSON-RPC message per line)
-//! and passes each request to the running Jotly app through the local web
+//! and passes each request to the running NexaJot app through the local web
 //! clipper channel (127.0.0.1, port and token from `clipper.json`). So notes
 //! land in the open window straight away, and nothing is reachable from the
 //! network.
 //!
-//! This module also writes Jotly into Claude Desktop's settings file, for the
+//! This module also writes NexaJot into Claude Desktop's settings file, for the
 //! "Add to Claude Desktop" button in Settings.
 
 use std::io::{BufRead, Read, Write};
@@ -19,13 +19,13 @@ use serde_json::{json, Value};
 
 /// Tauri's bundle identifier: the app data folder's name.
 const IDENTIFIER: &str = "com.nexasecureai.jotly";
-/// The name Jotly is listed under in Claude Desktop's settings.
+/// The name NexaJot is listed under in Claude Desktop's settings.
 pub const SERVER_NAME: &str = "jotly";
 const SUPPORTED_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const LATEST_VERSION: &str = "2025-06-18";
 
-const INSTRUCTIONS: &str = "Jotly is the user's notes app on this computer. \
-Use save_note when the user asks to save, send, keep or jot something to Jotly. \
+const INSTRUCTIONS: &str = "NexaJot is the user's notes app on this computer. \
+Use save_note when the user asks to save, send, keep or jot something to NexaJot. \
 Save exactly what the user asks for, in full: when they ask to save this chat, \
 the conversation, your answer or a document, put the whole text in the note \
 word for word (every message, every section, code included), not a summary or \
@@ -51,7 +51,7 @@ fn home() -> Option<PathBuf> {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
 }
 
-/// Jotly's app data folder (the same one Tauri's `app_data_dir` gives).
+/// NexaJot's app data folder (the same one Tauri's `app_data_dir` gives).
 pub fn data_dir() -> Option<PathBuf> {
     if let Some(d) = std::env::var_os("JOTLY_DATA_DIR") {
         return Some(PathBuf::from(d));
@@ -72,7 +72,7 @@ pub fn data_dir() -> Option<PathBuf> {
 // ── Talking to the running app ────────────────────────────────────────────
 
 fn not_open() -> String {
-    "Jotly isn't open. Open the Jotly app on this computer and try again.".to_string()
+    "NexaJot isn't open. Open the NexaJot app on this computer and try again.".to_string()
 }
 
 /// Send one request to the running app. Returns the HTTP status and JSON body.
@@ -83,7 +83,7 @@ fn local_request(
     body: Option<&Value>,
 ) -> Result<(u16, Value), String> {
     let raw = std::fs::read(data_dir.join("clipper.json")).map_err(|_| {
-        "Jotly hasn't been opened on this computer yet. Open the Jotly app once and try again."
+        "NexaJot hasn't been opened on this computer yet. Open the NexaJot app once and try again."
             .to_string()
     })?;
     let cfg: crate::clipper::ClipperConfig =
@@ -106,7 +106,8 @@ Content-Type: application/json\r\nContent-Length: {len}\r\nConnection: close\r\n
         .map_err(|_| not_open())?;
     let mut resp = Vec::new();
     stream.read_to_end(&mut resp).map_err(|_| not_open())?;
-    parse_http_response(&resp).ok_or_else(|| "Jotly sent an answer that could not be read.".into())
+    parse_http_response(&resp)
+        .ok_or_else(|| "NexaJot sent an answer that could not be read.".into())
 }
 
 fn parse_http_response(resp: &[u8]) -> Option<(u16, Value)> {
@@ -147,11 +148,11 @@ fn dechunk(mut data: &[u8]) -> Option<Vec<u8>> {
 fn error_text(status: u16, body: &Value) -> String {
     match body["error"].as_str() {
         Some(e) if status == 404 || status == 400 => e.to_string(),
-        Some(e) => format!("Jotly couldn't do that: {e}"),
+        Some(e) => format!("NexaJot couldn't do that: {e}"),
         None if status == 401 || status == 403 => {
-            "Jotly refused the request. Quit and reopen Jotly, then try again.".to_string()
+            "NexaJot refused the request. Quit and reopen NexaJot, then try again.".to_string()
         }
-        None => format!("Jotly couldn't do that (error {status})."),
+        None => format!("NexaJot couldn't do that (error {status})."),
     }
 }
 
@@ -160,7 +161,7 @@ fn error_text(status: u16, body: &Value) -> String {
 const LOG_FILE: &str = "claude-connector.log";
 
 /// Note what the connector did (never note content), so Settings can show
-/// whether Claude has started Jotly. Kept small.
+/// whether Claude has started NexaJot. Kept small.
 fn connector_log(data_dir: &Path, what: &str) {
     let path = data_dir.join(LOG_FILE);
     if std::fs::metadata(&path)
@@ -198,8 +199,8 @@ fn tools() -> Value {
     json!([
         {
             "name": "save_note",
-            "title": "Save a note to Jotly",
-            "description": "Create a new note in the user's Jotly notes app. Use it when the user asks to save, send or keep something in Jotly. Put the full text the user asked to save in content, verbatim: for a chat or conversation, include every message in order (for example under 'User' and 'Claude' headings), not a summary. Summarize only if the user asks for a summary. Long notes are fine; there is no length limit. The content is Markdown (headings, lists, tables, code, links).",
+            "title": "Save a note to NexaJot",
+            "description": "Create a new note in the user's NexaJot notes app. Use it when the user asks to save, send or keep something in NexaJot. Put the full text the user asked to save in content, verbatim: for a chat or conversation, include every message in order (for example under 'User' and 'Claude' headings), not a summary. Summarize only if the user asks for a summary. Long notes are fine; there is no length limit. The content is Markdown (headings, lists, tables, code, links).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -215,8 +216,8 @@ fn tools() -> Value {
         },
         {
             "name": "list_notebooks",
-            "title": "List Jotly notebooks",
-            "description": "List the notebooks in the user's Jotly notes app, to pick one for save_note.",
+            "title": "List NexaJot notebooks",
+            "description": "List the notebooks in the user's NexaJot notes app, to pick one for save_note.",
             "inputSchema": { "type": "object", "properties": {} },
             "annotations": { "readOnlyHint": true, "openWorldHint": false }
         }
@@ -241,9 +242,9 @@ fn call_tool(data_dir: &Path, name: &str, args: &Value) -> (String, bool) {
                     })
                     .collect();
                 if names.is_empty() {
-                    ("Jotly has no notebooks yet.".into(), false)
+                    ("NexaJot has no notebooks yet.".into(), false)
                 } else {
-                    (format!("Jotly notebooks:\n{}", names.join("\n")), false)
+                    (format!("NexaJot notebooks:\n{}", names.join("\n")), false)
                 }
             }
             Ok((status, body)) => (error_text(status, &body), true),
@@ -283,7 +284,7 @@ fn call_tool(data_dir: &Path, name: &str, args: &Value) -> (String, bool) {
                         data_dir,
                         &format!("save_note ok, {} characters", content.chars().count()),
                     );
-                    (format!("Saved \"{shown}\" to Jotly{place}{size}."), false)
+                    (format!("Saved \"{shown}\" to NexaJot{place}{size}."), false)
                 }
                 Ok((status, body)) => {
                     let e = error_text(status, &body);
@@ -315,7 +316,7 @@ pub fn handle(data_dir: &Path, msg: &Value) -> Option<Value> {
             json!({
                 "protocolVersion": version,
                 "capabilities": { "tools": {} },
-                "serverInfo": { "name": SERVER_NAME, "title": "Jotly", "version": app_version() },
+                "serverInfo": { "name": SERVER_NAME, "title": "NexaJot", "version": app_version() },
                 "instructions": INSTRUCTIONS
             })
         }
@@ -341,7 +342,7 @@ pub fn handle(data_dir: &Path, msg: &Value) -> Option<Value> {
 /// The stdio loop. Returns the process exit code.
 pub fn run() -> i32 {
     let Some(dir) = data_dir() else {
-        eprintln!("jotly --mcp: could not find Jotly's data folder");
+        eprintln!("jotly --mcp: could not find NexaJot's data folder");
         return 1;
     };
     connector_log(
@@ -500,7 +501,7 @@ fn msix_homes(packages: &Path) -> Vec<ClaudeHome> {
     out
 }
 
-/// The entry Claude Desktop needs to start Jotly as a connector.
+/// The entry Claude Desktop needs to start NexaJot as a connector.
 pub fn server_entry(exe: &Path) -> Value {
     json!({ "command": exe.to_string_lossy(), "args": ["--mcp"] })
 }
@@ -599,13 +600,13 @@ fn strip_jsonc(text: &str) -> String {
     out
 }
 
-/// Add (or update) Jotly in one Claude Desktop settings file, keeping
+/// Add (or update) NexaJot in one Claude Desktop settings file, keeping
 /// everything else in it. The old file is kept as `*.json.jotly-backup`.
 pub fn add_to_claude_config(path: &Path, exe: &Path) -> Result<(), String> {
     let mut cfg: Value = match std::fs::read(path) {
         Ok(bytes) => parse_lenient(&bytes).ok_or_else(|| {
             format!(
-                "Claude's settings file isn't valid JSON, so Jotly left it alone: {}",
+                "Claude's settings file isn't valid JSON, so NexaJot left it alone: {}",
                 path.display()
             )
         })?,
@@ -614,7 +615,7 @@ pub fn add_to_claude_config(path: &Path, exe: &Path) -> Result<(), String> {
     };
     if !cfg.is_object() {
         return Err(format!(
-            "Claude's settings file has an unexpected shape, so Jotly left it alone: {}",
+            "Claude's settings file has an unexpected shape, so NexaJot left it alone: {}",
             path.display()
         ));
     }
@@ -638,7 +639,7 @@ pub fn add_to_claude_config(path: &Path, exe: &Path) -> Result<(), String> {
     std::fs::write(path, text + "\n").map_err(|e| format!("Couldn't save {}: {e}", path.display()))
 }
 
-/// Whether a settings file already starts this copy of Jotly.
+/// Whether a settings file already starts this copy of NexaJot.
 fn claude_config_has(path: &Path, exe: &Path) -> bool {
     std::fs::read(path)
         .ok()
@@ -651,7 +652,7 @@ fn claude_config_has(path: &Path, exe: &Path) -> bool {
 fn exe_location_warning(exe: &Path) -> Option<String> {
     let s = exe.to_string_lossy();
     if s.starts_with("/Volumes/") || s.contains("/AppTranslocation/") {
-        Some("Move Jotly to your Applications folder and open it from there first, then come back here.".into())
+        Some("Move NexaJot to your Applications folder and open it from there first, then come back here.".into())
     } else {
         None
     }
@@ -661,18 +662,18 @@ fn exe_location_warning(exe: &Path) -> Option<String> {
 pub struct ClaudeConnectorInfo {
     /// The settings snippet to paste by hand.
     pub snippet: String,
-    /// The settings file Jotly would change (the one Claude reads).
+    /// The settings file NexaJot would change (the one Claude reads).
     pub config_path: Option<String>,
-    /// Every settings file Jotly writes to.
+    /// Every settings file NexaJot writes to.
     pub config_paths: Vec<String>,
     /// Claude Desktop looks installed (its settings folder exists).
     pub claude_found: bool,
-    /// Jotly is already in Claude Desktop's settings, pointing at this copy.
+    /// NexaJot is already in Claude Desktop's settings, pointing at this copy.
     pub added: bool,
     pub warning: Option<String>,
-    /// The last thing the connector did, from Jotly's own log ("… started by Claude").
+    /// The last thing the connector did, from NexaJot's own log ("… started by Claude").
     pub last_used: Option<String>,
-    /// The end of Claude Desktop's log for Jotly, to show what went wrong.
+    /// The end of Claude Desktop's log for NexaJot, to show what went wrong.
     pub claude_log: Option<String>,
 }
 
@@ -695,7 +696,7 @@ fn claude_targets(homes: &[ClaudeHome]) -> Vec<PathBuf> {
     }
 }
 
-/// The last lines Claude Desktop logged about Jotly, from its newest log.
+/// The last lines Claude Desktop logged about NexaJot, from its newest log.
 fn claude_log_tail(homes: &[ClaudeHome]) -> Option<String> {
     homes
         .iter()
@@ -731,7 +732,7 @@ pub fn claude_connector_info() -> Result<ClaudeConnectorInfo, String> {
     })
 }
 
-/// Write Jotly into Claude Desktop's settings. Returns the files changed.
+/// Write NexaJot into Claude Desktop's settings. Returns the files changed.
 #[tauri::command]
 pub fn claude_connector_add() -> Result<Vec<String>, String> {
     let exe = current_exe()?;
@@ -742,7 +743,7 @@ pub fn claude_connector_add() -> Result<Vec<String>, String> {
     if targets.is_empty() {
         return Err("Couldn't find where Claude Desktop keeps its settings.".into());
     }
-    // Older Claude versions' files may linger; one Jotly can't read must not
+    // Older Claude versions' files may linger; one NexaJot can't read must not
     // stop it from setting up the file Claude reads now (the first one).
     let mut done = Vec::new();
     let mut first_err = None;
@@ -968,7 +969,7 @@ mod tests {
         assert_eq!(parse_lenient(&u16le).unwrap()["b"], 2);
         assert!(parse_lenient(b"{oops").is_none());
 
-        // Such a file gets Jotly added, keeping what was there.
+        // Such a file gets NexaJot added, keeping what was there.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("claude_desktop_config.json");
         std::fs::write(&path, &bom).unwrap();
@@ -995,7 +996,7 @@ mod tests {
         assert_eq!(homes.len(), 1);
         assert_eq!(homes[0].config, prof.join("claude_desktop_config.json"));
         let exe =
-            PathBuf::from(r"C:\Users\a\AppData\Local\Jotly by NexaSecureAI\jotly-desktop.exe");
+            PathBuf::from(r"C:\Users\a\AppData\Local\NexaJot by NexaSecureAI\jotly-desktop.exe");
         add_to_claude_config(&homes[0].config, &exe).unwrap();
         let v: Value = serde_json::from_slice(&std::fs::read(&homes[0].config).unwrap()).unwrap();
         assert_eq!(
@@ -1023,11 +1024,11 @@ mod tests {
         assert!(homes.iter().all(|h| h
             .config
             .ends_with("LocalCache/Roaming/Claude/claude_desktop_config.json")));
-        // Every package Claude may read gets Jotly; the folder is made if needed.
+        // Every package Claude may read gets NexaJot; the folder is made if needed.
         let targets = claude_targets(&homes);
         assert_eq!(targets.len(), 2);
         let exe =
-            PathBuf::from(r"C:\Users\a\AppData\Local\Jotly by NexaSecureAI\jotly-desktop.exe");
+            PathBuf::from(r"C:\Users\a\AppData\Local\NexaJot by NexaSecureAI\jotly-desktop.exe");
         for t in &targets {
             add_to_claude_config(t, &exe).unwrap();
             assert!(claude_config_has(t, &exe));

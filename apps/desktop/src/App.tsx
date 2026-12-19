@@ -1,6 +1,7 @@
 import { AboutDialog } from './components/About';
 import { EmailDialog } from './components/EmailDialog';
 import { TemplatePicker } from './components/TemplatePicker';
+import { BusinessCardScanner } from './components/BusinessCardScanner';
 import { SharedNotebookDialog } from './components/SharedNotebookDialog';
 import { ResizeHandle } from './components/ResizeHandle';
 import { Show, Switch, Match, createSignal, onMount, onCleanup } from 'solid-js';
@@ -45,7 +46,7 @@ export function App() {
       }).catch(() => {});
     }, 1500);
     app.refreshLockStatus().catch(() => {});
-    // macOS app menu → "About Jotly" opens our own About window.
+    // macOS app menu → "About NexaJot" opens our own About window.
     let unlistenAbout: (() => void) | undefined;
     listen('open-about', () => app.openAbout())
       .then((un) => (unlistenAbout = un))
@@ -136,7 +137,7 @@ export function App() {
           </main>
           {/* Settings and About live in the top-right corner of the window. */}
           <div class="app-corner" role="toolbar" aria-label="App">
-            <button class="icon-btn" title="About Jotly" aria-label="About Jotly" onClick={() => app.openAbout()}>
+            <button class="icon-btn" title="About NexaJot" aria-label="About NexaJot" onClick={() => app.openAbout()}>
               <IconInfo size={18} />
             </button>
             <button
@@ -158,6 +159,7 @@ export function App() {
       <AboutDialog app={app} />
       <EmailDialog app={app} />
       <TemplatePicker app={app} />
+      <BusinessCardScanner app={app} />
       <SharedNotebookDialog app={app} />
       <DialogHost app={app} />
       <ToastHost app={app} />

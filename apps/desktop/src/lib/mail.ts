@@ -1,4 +1,4 @@
-// Helpers for leaving Jotly: emailing a note (mailto) and opening links from notes.
+// Helpers for leaving NexaJot: emailing a note (mailto) and opening links from notes.
 
 /**
  * Longest mailto link we hand to the OS. Outlook and the Windows mail handler
@@ -50,7 +50,7 @@ export function buildComposeUrl(
   body: string,
   limit = provider === 'default' ? MAILTO_LIMIT : WEBMAIL_LIMIT,
 ): { url: string; truncated: boolean } {
-  const subj = subject.trim() || 'Note from Jotly';
+  const subj = subject.trim() || 'Note from NexaJot';
   const full = composeUrl(provider, to, subj, body);
   if (full.length <= limit) return { url: full, truncated: false };
   // Longest prefix of the body that still fits (binary search on characters),

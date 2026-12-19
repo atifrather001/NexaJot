@@ -1,4 +1,4 @@
-// Popup: choose a clip mode, add a comment, and send the clip to Jotly.
+// Popup: choose a clip mode, add a comment, and send the clip to NexaJot.
 
 let mode = 'article';
 
@@ -48,7 +48,7 @@ $('#save').addEventListener('click', async () => {
       extra: { comment: $('#comment').value },
     });
     if (!resp?.ok) throw new Error(resp?.error || 'clip failed');
-    showResult(resp.queued ? 'Saved offline — will sync when Jotly is reachable.' : 'Clipped to Jotly.');
+    showResult(resp.queued ? 'Saved offline — will sync when NexaJot is reachable.' : 'Clipped to NexaJot.');
     setStatus('');
     await refreshQueue();
   } catch (e) {

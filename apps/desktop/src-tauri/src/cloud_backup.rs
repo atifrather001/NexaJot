@@ -2,7 +2,7 @@
 //! (OneDrive, iCloud Drive, Google Drive, Dropbox, ...).
 //!
 //! The live database stays in the app data folder: syncing an open SQLite file
-//! directly can corrupt it or produce conflict copies. Instead, Jotly writes
+//! directly can corrupt it or produce conflict copies. Instead, NexaJot writes
 //! into `<folder>/Jotly Backup/`:
 //!   - `jotly-library.db`  consistent snapshot (`VACUUM INTO`), restorable in Settings
 //!   - `history/`          the last few dated snapshots
@@ -62,7 +62,7 @@ pub struct CloudStatus {
 /// Error prefix the UI recognises to offer "Restore" or "Overwrite".
 pub const OTHER_DEVICE_ERR: &str = "OTHER_DEVICE:";
 
-/// Stable id for this computer's Jotly install (stored in the data folder).
+/// Stable id for this computer's NexaJot install (stored in the data folder).
 pub fn device_id(data_dir: &Path) -> String {
     let p = data_dir.join("device-id");
     if let Ok(s) = std::fs::read_to_string(&p) {
@@ -113,7 +113,7 @@ fn foreign_newer(data_dir: &Path, cfg: &CloudBackupConfig) -> Option<DeviceStamp
     let st = match read_stamp(Path::new(folder)) {
         Some(st) => st,
         None => {
-            // Snapshot from an older Jotly (no device.json). Only ours if this
+            // Snapshot from an older NexaJot (no device.json). Only ours if this
             // computer has backed up or restored with this folder before.
             let lib = Path::new(folder).join(BACKUP_DIR).join("jotly-library.db");
             if !lib.exists() || cfg.last_run.is_some() || cfg.remote_seen.is_some() {
@@ -607,7 +607,7 @@ pub fn restore(data_dir: &Path, snapshot: &Path) -> Result<(), String> {
         return Err("Backup file not found".into());
     }
     let mut cfg = load_config(data_dir);
-    // Validate the snapshot is a Jotly database.
+    // Validate the snapshot is a NexaJot database.
     {
         let c = rusqlite::Connection::open_with_flags(
             snapshot,
@@ -615,7 +615,7 @@ pub fn restore(data_dir: &Path, snapshot: &Path) -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
         c.query_row("SELECT COUNT(*) FROM notes", [], |r| r.get::<_, i64>(0))
-            .map_err(|_| "Not a Jotly library file".to_string())?;
+            .map_err(|_| "Not a NexaJot library file".to_string())?;
     }
     let db = data_dir.join("jotly.db");
     let safety = data_dir.join("backups");

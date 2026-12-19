@@ -9,7 +9,7 @@ describe('buildMailto', () => {
   });
 
   it('uses a default subject for untitled notes', () => {
-    expect(buildMailto('  ', 'x').url).toContain('subject=Note%20from%20Jotly');
+    expect(buildMailto('  ', 'x').url).toContain('subject=Note%20from%20NexaJot');
   });
 
   it('shortens long bodies to fit the limit', () => {

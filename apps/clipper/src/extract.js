@@ -1,4 +1,4 @@
-// Article extraction for the Jotly web clipper.
+// Article extraction for the NexaJot web clipper.
 //
 // Self-contained, dependency-free, and DOM-optional: it accepts an HTML string
 // (the page's outerHTML) and returns a simplified article. This keeps the

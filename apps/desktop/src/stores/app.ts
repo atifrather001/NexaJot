@@ -2,7 +2,8 @@ import { createEffect, createMemo, createSignal } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import { call as invoke, errorMessage, isTauri } from '../lib/api';
 import { markdownToHtml, parseMarkdownFile } from '../lib/markdown';
-import { htmlToText } from '../lib/html';
+import { escapeHtml, htmlToText } from '../lib/html';
+import { contactMarkdown, contactTitle, isBusinessCardTemplate, toVCard, type CardFields } from '../lib/businessCard';
 import { buildComposeUrl, normalizeLinkHref, type MailProvider } from '../lib/mail';
 import { TODO_TAG, isTodoTemplate, isTodoTitle } from '../lib/todo';
 
@@ -255,14 +256,14 @@ function useApp() {
   const openAbout = () => setAboutOpen(true);
   const closeAbout = () => setAboutOpen(false);
   async function appInfo(): Promise<AppInfo> {
-    if (!isTauri()) return { name: 'Jotly', version: 'demo', tauri: '-', webview: '-', os: navigator.platform || 'Browser', arch: '' };
+    if (!isTauri()) return { name: 'NexaJot', version: 'demo', tauri: '-', webview: '-', os: navigator.platform || 'Browser', arch: '' };
     return (await invoke('app_info')) as AppInfo;
   }
   async function openProjectUrl(url: string) {
     if (!isTauri()) { window.open(url, '_blank', 'noopener'); return; }
     try { await invoke('open_project_url', { url }); } catch (e) { fail('Could not open link', e); }
   }
-  /** Open a web or mailto link outside Jotly (default browser / mail app). Returns false on failure. */
+  /** Open a web or mailto link outside NexaJot (default browser / mail app). Returns false on failure. */
   async function openExternalUrl(url: string): Promise<boolean> {
     if (!isTauri()) { window.open(url, '_blank', 'noopener'); return true; }
     try { await invoke('open_external_url', { url }); return true; } catch (e) { fail('Could not open link', e); return false; }
@@ -270,12 +271,12 @@ function useApp() {
   /** Ctrl/Cmd-click on a link in a note: confirm, then open it in the default browser. */
   async function openNoteLink(href: string) {
     const url = normalizeLinkHref(href);
-    if (!url) { toast("This link can't be opened from Jotly", 'error'); return; }
+    if (!url) { toast("This link can't be opened from NexaJot", 'error'); return; }
     const mail = url.toLowerCase().startsWith('mailto:');
     const ok = await confirmAction(mail ? 'Open in your mail app?' : 'Open link in your browser?', {
       message: mail
-        ? `${url.slice(7)} will open in your email app, outside Jotly.`
-        : `${url} will open in your web browser, outside Jotly. Only continue if you trust this site.`,
+        ? `${url.slice(7)} will open in your email app, outside NexaJot.`
+        : `${url} will open in your web browser, outside NexaJot. Only continue if you trust this site.`,
       confirmLabel: 'Open',
     });
     if (ok) await openExternalUrl(url);
@@ -964,7 +965,12 @@ function useApp() {
     }
   }
 
-  async function createNoteFromTemplate(template: Template) {
+  async function createNoteFromTemplate(template: Template, opts: { manual?: boolean } = {}) {
+    // The Business card template scans a card photo first (unless filled in by hand).
+    if (!opts.manual && isBusinessCardTemplate(template)) {
+      setBusinessCardOpen(true);
+      return null;
+    }
     const rendered: string = await invoke('render_template', { templateId: template.id, title: template.name, body: template.body });
     const titleMatch = rendered.match(/^#\s+(.+)$/m);
     const title = titleMatch ? titleMatch[1].trim() : template.name;
@@ -996,6 +1002,41 @@ function useApp() {
     setTemplates((prev) => prev.filter((t) => t.id !== id));
   }
   const [templatePickerOpen, setTemplatePickerOpen] = createSignal(false);
+  const [businessCardOpen, setBusinessCardOpen] = createSignal(false);
+
+  /** Business card scanner: fill in the contact by hand from the template instead. */
+  async function createContactByHand() {
+    if (!templates.length) await loadTemplates();
+    const tpl = templates.find((t) => isBusinessCardTemplate(t));
+    if (!tpl) return createNote('📇 New contact', '');
+    return createNoteFromTemplate(tpl, { manual: true });
+  }
+
+  /** Save a scanned business card as a contact note with its tags and photo. */
+  async function saveContactNote(fields: CardFields, tagNames: string[], photoDataUrl: string | null) {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    let html = markdownToHtml(contactMarkdown(fields, tagNames, date));
+    if (photoDataUrl) {
+      const alt = escapeHtml(`Business card of ${fields.name || fields.company || 'contact'}`);
+      html += `<h2>🖼 Card photo</h2><p><img src="${photoDataUrl}" alt="${alt}"></p>`;
+    }
+    // Make the tags first: the editor turns the #tags line into tags as soon as
+    // the note opens, and it must find these rather than create them again.
+    const tagIds: string[] = [];
+    for (const name of tagNames) {
+      const t = await createTag(name);
+      if (t && !tagIds.includes(t.id)) tagIds.push(t.id);
+    }
+    const note = await createNote(contactTitle(fields), htmlToText(html), undefined, html);
+    if (note) await setNoteTags(note.id, [...new Set([...noteTagIds(note.id), ...tagIds])]);
+    return note;
+  }
+
+  async function saveContactVCard(fields: CardFields, open: boolean) {
+    return (await invoke('save_contact_vcard', { name: fields.name || fields.company || 'Contact', vcard: toVCard(fields), open })) as string;
+  }
   function openTemplatePicker() {
     // Tasks are not notes: "new" there means a new task, not a template.
     if (creationContext() === 'tasks') return newInContext();
@@ -1462,6 +1503,11 @@ function useApp() {
     deleteTemplate,
     templatePickerOpen,
     setTemplatePickerOpen,
+    businessCardOpen,
+    setBusinessCardOpen,
+    createContactByHand,
+    saveContactNote,
+    saveContactVCard,
     openTemplatePicker,
     syncNoteLinks,
     getBacklinks,

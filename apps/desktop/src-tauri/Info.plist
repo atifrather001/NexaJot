@@ -2,9 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- Shown by macOS when Jotly first looks in OneDrive, Google Drive or Dropbox
+  <!-- Shown by macOS when NexaJot first looks in OneDrive, Google Drive or Dropbox
        (~/Library/CloudStorage) to share a notebook or back up notes. -->
   <key>NSFileProviderDomainUsageDescription</key>
-  <string>Jotly looks in your cloud folders (OneDrive, Google Drive, Dropbox) to share notebooks between your computers and to back up your notes.</string>
+  <string>NexaJot looks in your cloud folders (OneDrive, Google Drive, Dropbox) to share notebooks between your computers and to back up your notes.</string>
+  <!-- Shown when the Business card template first uses the camera. -->
+  <key>NSCameraUsageDescription</key>
+  <string>NexaJot uses the camera to take a photo of a business card and save it as a contact. The photo is read on this Mac and never uploaded.</string>
 </dict>
 </plist>
