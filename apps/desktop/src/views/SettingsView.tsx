@@ -251,7 +251,7 @@ export function SettingsView(props: { app: App }) {
   const addToClaude = async () => {
     try {
       await call('claude_connector_add');
-      app.toast('Jotly added to Claude Desktop. Quit and reopen Claude Desktop to use it.', 'success');
+      app.toast('NexaJot added to Claude Desktop. Quit and reopen Claude Desktop to use it.', 'success');
       await loadClaude();
     } catch (e) {
       app.toast(errorMessage(e), 'error');
@@ -277,7 +277,7 @@ export function SettingsView(props: { app: App }) {
       <section class="card mb-4">
         <div class="flex items-center justify-between mb-2">
           <div class="font-medium text-sm">Hashtags</div>
-          <button class="btn btn-sm btn-ghost" onClick={() => app.openAbout()}>About Jotly</button>
+          <button class="btn btn-sm btn-ghost" onClick={() => app.openAbout()}>About NexaJot</button>
         </div>
         <label class="flex items-center gap-2 text-sm">
           Turn #words into tags
@@ -308,7 +308,7 @@ export function SettingsView(props: { app: App }) {
         <div class="text-caption text-fg-muted mb-2">
           {app.lockStatus().has_passphrase
             ? `A library passphrase is set. Encrypted notes are ${app.lockStatus().unlocked ? 'unlocked for this session' : 'locked'}.`
-            : 'No library passphrase yet. Set one to encrypt notes or lock Jotly.'}{' '}
+            : 'No library passphrase yet. Set one to encrypt notes or lock NexaJot.'}{' '}
           Keys are derived locally with Argon2id and held only in memory while unlocked.
         </div>
         <div class="flex gap-2 items-center flex-wrap">
@@ -323,7 +323,7 @@ export function SettingsView(props: { app: App }) {
         <Show when={app.lockStatus().has_passphrase}>
           <label class="flex items-center gap-2 text-sm mt-3">
             <input type="checkbox" checked={app.lockStatus().app_lock} onChange={(e) => app.setAppLock(e.currentTarget.checked).catch((err) => setMsg(errorMessage(err)))} />
-            Lock Jotly at startup and after inactivity
+            Lock NexaJot at startup and after inactivity
           </label>
           <label class="flex items-center gap-2 text-sm mt-2">
             Auto-lock after
@@ -402,7 +402,7 @@ export function SettingsView(props: { app: App }) {
           <button class="btn btn-sm btn-ghost" onClick={() => doExportLibrary('json')} disabled={busy()}>Export JSON backup</button>
         </div>
         <div class="text-caption text-fg-muted mt-2">
-          {isTauri() ? 'Files are saved to Downloads/Jotly.' : 'Demo mode: exports are simulated. Run the desktop app to write real files.'}
+          {isTauri() ? 'Files are saved to Downloads/NexaJot.' : 'Demo mode: exports are simulated. Run the desktop app to write real files.'}
         </div>
       </section>
 
@@ -415,7 +415,7 @@ export function SettingsView(props: { app: App }) {
         </div>
         <Show when={isTauri()} fallback={<div class="text-caption text-fg-muted">Demo mode: shared notebooks need the desktop app.</div>}>
           <div class="text-caption text-fg-muted mb-2">
-            Keep a notebook in OneDrive, iCloud Drive, Google Drive or Dropbox and open it in Jotly on several computers at once. Edits sync both ways while the app is open,
+            Keep a notebook in OneDrive, iCloud Drive, Google Drive or Dropbox and open it in NexaJot on several computers at once. Edits sync both ways while the app is open,
             and edits made at the same time are merged. To share a notebook, point at it in the sidebar and click the cloud icon.
           </div>
           <For each={app.sharedNotebooks()} fallback={<div class="text-sm text-fg-muted">No shared notebooks on this computer yet.</div>}>
@@ -438,7 +438,7 @@ export function SettingsView(props: { app: App }) {
         </div>
         <Show when={isTauri()} fallback={<div class="text-caption text-fg-muted">Demo mode: cloud backup needs the desktop app.</div>}>
           <div class="text-caption text-fg-muted mb-2">
-            Pick a folder that OneDrive, iCloud Drive, Google Drive or Dropbox syncs. Jotly copies a snapshot of your library there on a schedule, so it reaches the cloud automatically.
+            Pick a folder that OneDrive, iCloud Drive, Google Drive or Dropbox syncs. NexaJot copies a snapshot of your library there on a schedule, so it reaches the cloud automatically.
           </div>
           <Show when={cloudFolders().length > 0}>
             <div class="flex flex-wrap gap-2 mb-2">
@@ -513,7 +513,7 @@ export function SettingsView(props: { app: App }) {
             </ul>
           </Show>
           <div class="text-caption text-fg-muted mt-2">
-            Your live library stays on this computer; snapshots go to the cloud folder on your schedule and whenever you quit Jotly. Encrypted notes stay encrypted in snapshots and are left out of the Markdown copies. To use another Windows PC or Mac, install Jotly there, point it at the same folder and press Restore latest. Use one computer at a time: Jotly won't let one computer overwrite newer notes from another without asking.
+            Your live library stays on this computer; snapshots go to the cloud folder on your schedule and whenever you quit NexaJot. Encrypted notes stay encrypted in snapshots and are left out of the Markdown copies. To use another Windows PC or Mac, install NexaJot there, point it at the same folder and press Restore latest. Use one computer at a time: NexaJot won't let one computer overwrite newer notes from another without asking.
           </div>
         </Show>
       </section>
@@ -524,12 +524,12 @@ export function SettingsView(props: { app: App }) {
           when={clipper()?.running}
           fallback={
             <div class="text-sm text-fg-muted">
-              {isTauri() ? "The web clipper isn't running. Restart Jotly to try again." : 'Demo mode: the web clipper needs the desktop app.'}
+              {isTauri() ? "The web clipper isn't running. Restart NexaJot to try again." : 'Demo mode: the web clipper needs the desktop app.'}
             </div>
           }
         >
           <div class="text-caption text-fg-muted mb-2">
-            Save web pages to Jotly with the Jotly Web Clipper browser extension. Open the extension's Settings page, enter this port and pairing code, and click Pair. You only need to do this once.
+            Save web pages to NexaJot with the NexaJot Web Clipper browser extension. Open the extension's Settings page, enter this port and pairing code, and click Pair. You only need to do this once.
           </div>
           <div class="flex items-center gap-2 text-sm mb-1">
             <span style={{ width: '110px' }}>Port</span>
@@ -542,7 +542,7 @@ export function SettingsView(props: { app: App }) {
             <button class="btn btn-sm btn-ghost" onClick={() => copyText(clipper()?.pairing_code ?? '', 'Pairing code')}>Copy</button>
           </div>
           <div class="text-caption text-fg-muted">
-            Both stay the same when Jotly restarts. Jotly only accepts clips from browser extensions on this computer; nothing is reachable from the network.
+            Both stay the same when NexaJot restarts. NexaJot only accepts clips from browser extensions on this computer; nothing is reachable from the network.
           </div>
         </Show>
       </section>
@@ -554,28 +554,28 @@ export function SettingsView(props: { app: App }) {
           fallback={<div class="text-sm text-fg-muted">Demo mode: connecting Claude needs the desktop app.</div>}
         >
           <div class="text-caption text-fg-muted mb-2">
-            Let Claude save notes to Jotly. After you connect, ask Claude Desktop things like "save this to Jotly in my Work notebook". Jotly needs to be open while Claude saves.
+            Let Claude save notes to NexaJot. After you connect, ask Claude Desktop things like "save this to NexaJot in my Work notebook". NexaJot needs to be open while Claude saves.
           </div>
           <Show when={claude()?.warning}>
             <div class="text-sm mb-2" style={{ color: 'var(--danger, #c0392b)' }}>{claude()?.warning}</div>
           </Show>
           <div class="flex items-center gap-2 text-sm mb-2">
             <button class="btn btn-sm btn-primary" onClick={addToClaude} disabled={!!claude()?.warning}>
-              {claude()?.added ? 'Connect again' : 'Add Jotly to Claude Desktop'}
+              {claude()?.added ? 'Connect again' : 'Add NexaJot to Claude Desktop'}
             </button>
             <span class="text-fg-muted">
               {claude()?.added
-                ? 'Connected. If Claude doesn\'t show Jotly yet, quit and reopen Claude Desktop.'
+                ? 'Connected. If Claude doesn\'t show NexaJot yet, quit and reopen Claude Desktop.'
                 : claude()?.claude_found
                   ? 'Then quit and reopen Claude Desktop.'
-                  : "Claude Desktop wasn't found on this computer. You can still add Jotly now and install Claude later."}
+                  : "Claude Desktop wasn't found on this computer. You can still add NexaJot now and install Claude later."}
             </span>
           </div>
           <Show when={claude()?.added}>
             <div class="text-caption text-fg-muted mb-2">
               {claude()?.last_used
                 ? `Last used by Claude: ${claude()?.last_used}`
-                : 'Claude hasn\'t started Jotly yet. Quit Claude Desktop completely (from the menu bar or the tray icon near the clock) and open it again.'}
+                : 'Claude hasn\'t started NexaJot yet. Quit Claude Desktop completely (from the menu bar or the tray icon near the clock) and open it again.'}
             </div>
           </Show>
           <button class="btn btn-sm btn-ghost" onClick={() => setShowSnippet(!showSnippet())}>
@@ -583,7 +583,7 @@ export function SettingsView(props: { app: App }) {
           </button>
           <Show when={claude()?.claude_log}>
             <button class="btn btn-sm btn-ghost" onClick={() => setShowClaudeLog(!showClaudeLog())}>
-              {showClaudeLog() ? 'Hide Claude\'s log' : 'Claude\'s log for Jotly'}
+              {showClaudeLog() ? 'Hide Claude\'s log' : 'Claude\'s log for NexaJot'}
             </button>
           </Show>
           <Show when={showClaudeLog() && claude()?.claude_log}>

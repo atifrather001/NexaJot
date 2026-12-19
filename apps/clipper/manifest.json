@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Jotly Web Clipper",
+  "name": "NexaJot Web Clipper",
   "version": "0.1.0",
-  "description": "Clip articles, selections, bookmarks and screenshots into Jotly.",
+  "description": "Clip articles, selections, bookmarks and screenshots into NexaJot.",
   "permissions": ["activeTab", "scripting", "storage", "contextMenus", "tabs", "alarms"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
@@ -12,7 +12,7 @@
   },
   "action": {
     "default_popup": "src/popup.html",
-    "default_title": "Clip to Jotly"
+    "default_title": "Clip to NexaJot"
   },
   "options_page": "src/options.html",
   "content_scripts": [
@@ -25,7 +25,7 @@
   "commands": {
     "clip-article": {
       "suggested_key": { "default": "Alt+Shift+J" },
-      "description": "Clip the current article to Jotly"
+      "description": "Clip the current article to NexaJot"
     }
   }
 }

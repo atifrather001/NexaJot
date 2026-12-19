@@ -864,7 +864,7 @@ pub fn list_note_tag_pairs(state: State<'_, AppState>) -> Result<Vec<NoteTagPair
     Ok(out)
 }
 
-/// Export one note to the user's Downloads/Jotly folder. `format` is one of
+/// Export one note to the user's Downloads/NexaJot folder. `format` is one of
 /// `md`, `html`, `enex`, `pdf`, `txt`. Returns the written file path.
 #[tauri::command]
 pub fn export_note_cmd(
@@ -890,7 +890,7 @@ pub fn export_note_cmd(
         .or_else(|_| app.path().document_dir())
         .or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))
         .map_err(|e| e.to_string())?;
-    let dir = base.join("Jotly");
+    let dir = base.join("NexaJot");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let safe: String = note
         .title
@@ -942,7 +942,7 @@ pub fn export_note_cmd(
     Ok(path.display().to_string())
 }
 
-/// Export the whole library to Downloads/Jotly as `json` (full backup) or
+/// Export the whole library to Downloads/NexaJot as `json` (full backup) or
 /// `enex` (all notes with tags). Returns the written file path.
 #[tauri::command]
 pub fn export_library_cmd(
@@ -965,7 +965,7 @@ pub fn export_library_cmd(
         .or_else(|_| app.path().document_dir())
         .or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))
         .map_err(|e| e.to_string())?;
-    let dir = base.join("Jotly");
+    let dir = base.join("NexaJot");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
     match format.as_str() {
@@ -2986,7 +2986,7 @@ pub fn app_info(app: tauri::AppHandle) -> AppInfo {
     }
 }
 
-/// Open one of Jotly's own web pages in the default browser. Only https links
+/// Open one of NexaJot's own web pages in the default browser. Only https links
 /// to the project are allowed, so the webview can't launch arbitrary programs.
 #[tauri::command]
 pub fn open_project_url(url: String) -> Result<(), String> {
@@ -3004,6 +3004,62 @@ pub fn open_project_url(url: String) -> Result<(), String> {
         return Err("This link can't be opened".into());
     }
     spawn_system_open(&url)
+}
+
+/// Save a contact as a vCard in Downloads/NexaJot and open it, so the
+/// computer's address book (Contacts on a Mac, People/Outlook on Windows)
+/// offers to add it. Only vCard text is accepted and the file always ends in
+/// `.vcf`, so this can't be used to write or launch anything else.
+#[tauri::command]
+pub fn save_contact_vcard(
+    app: tauri::AppHandle,
+    name: String,
+    vcard: String,
+    open: bool,
+) -> Result<String, String> {
+    use tauri::Manager;
+    let body = vcard.trim();
+    if body.len() > 64 * 1024 || !body.starts_with("BEGIN:VCARD") || !body.ends_with("END:VCARD") {
+        return Err("That isn't a contact card".into());
+    }
+    let base = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))
+        .map_err(|e| e.to_string())?;
+    let dir = base.join("NexaJot");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{}.vcf", vcard_file_stem(&name)));
+    std::fs::write(&path, format!("{body}\r\n")).map_err(|e| e.to_string())?;
+    let shown = path.to_string_lossy().to_string();
+    if open {
+        spawn_system_open(&shown)?;
+    }
+    Ok(shown)
+}
+
+/// File name for a contact: letters, digits, spaces, `-` and `_` only.
+fn vcard_file_stem(name: &str) -> String {
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect::<String>()
+        .trim()
+        .chars()
+        .take(80)
+        .collect();
+    if safe.trim_matches('_').is_empty() {
+        "Contact".into()
+    } else {
+        safe
+    }
 }
 
 /// Hand a URL to the operating system (default browser or mail app). No shell
@@ -3036,7 +3092,7 @@ fn spawn_system_open(url: &str) -> Result<(), String> {
 /// about 2,000 characters; the UI shortens long note bodies to fit.
 const MAX_EXTERNAL_URL: usize = 32_000;
 
-/// Check a link from a note before it leaves Jotly: only web pages (http/https)
+/// Check a link from a note before it leaves NexaJot: only web pages (http/https)
 /// and mail links (mailto) are allowed, never files or custom app schemes.
 pub fn check_external_url(url: &str) -> Result<(), String> {
     let lower = url.to_ascii_lowercase();
@@ -3091,5 +3147,18 @@ mod external_url_tests {
         assert!(check_external_url("https://example.com/a b").is_err());
         assert!(check_external_url("https://example.com/\"x").is_err());
         assert!(check_external_url("https://example.com/\nx").is_err());
+    }
+}
+
+#[cfg(test)]
+mod vcard_tests {
+    use super::vcard_file_stem;
+
+    #[test]
+    fn contact_file_names_are_safe() {
+        assert_eq!(vcard_file_stem("Jane Doe"), "Jane Doe");
+        assert_eq!(vcard_file_stem("../../etc/passwd"), "______etc_passwd");
+        assert_eq!(vcard_file_stem("📇"), "Contact");
+        assert_eq!(vcard_file_stem(""), "Contact");
     }
 }

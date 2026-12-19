@@ -150,15 +150,15 @@ export function SharedNotebookDialog(props: { app: App }) {
                 fallback={
                   <>
                     <div class="text-sm">
-                      Jotly keeps this notebook in a folder that OneDrive, iCloud Drive, Google Drive or Dropbox syncs. Open the same folder in Jotly on your
+                      NexaJot keeps this notebook in a folder that OneDrive, iCloud Drive, Google Drive or Dropbox syncs. Open the same folder in NexaJot on your
                       other computers and edits show up on all of them, usually within a few seconds of the cloud service copying the files.
                     </div>
                     <div class="text-caption text-fg-muted">
-                      Jotly creates <code>Jotly/{notebook()?.name ?? 'Notebook'}</code> inside the folder you pick. Edits made at the same time on two computers are merged, and
+                      NexaJot creates <code>Jotly/{notebook()?.name ?? 'Notebook'}</code> inside the folder you pick. Edits made at the same time on two computers are merged, and
                       nothing is overwritten.
                     </div>
                     <Show when={folders.loading}>
-                      <div class="text-sm text-fg-muted">Looking for your cloud folders… If macOS asks whether Jotly may access them, choose Allow.</div>
+                      <div class="text-sm text-fg-muted">Looking for your cloud folders… If macOS asks whether NexaJot may access them, choose Allow.</div>
                     </Show>
                     <Show when={(folders() ?? []).length > 0}>
                       <div class="flex flex-wrap gap-2">
@@ -181,7 +181,7 @@ export function SharedNotebookDialog(props: { app: App }) {
                 {(info) => (
                   <>
                     <div class="text-sm">
-                      This notebook is shared. To use it on another computer, open Jotly there and choose <strong>Open shared notebook…</strong> in the sidebar.
+                      This notebook is shared. To use it on another computer, open NexaJot there and choose <strong>Open shared notebook…</strong> in the sidebar.
                     </div>
                     <SharedStatus app={app} info={info()} />
                   </>
@@ -193,7 +193,7 @@ export function SharedNotebookDialog(props: { app: App }) {
               <Show when={!found.loading} fallback={<div class="text-sm text-fg-muted">Looking in your cloud folders… (up to 15 seconds)</div>}>
                 <Show when={found()?.incomplete}>
                   <div class="text-sm">
-                    Jotly stopped looking before it was done: the cloud service (on a Mac usually OneDrive or Google Drive) was still listing your folders. Wait a minute and
+                    NexaJot stopped looking before it was done: the cloud service (on a Mac usually OneDrive or Google Drive) was still listing your folders. Wait a minute and
                     click <strong>Look again</strong>, or type the notebook's folder below, for example{' '}
                     <code>~/Library/CloudStorage/OneDrive-Personal/Jotly/&lt;notebook name&gt;</code>.
                   </div>
@@ -205,7 +205,7 @@ export function SharedNotebookDialog(props: { app: App }) {
                     <div class="card flex flex-col gap-2" style={{ padding: '12px 14px' }}>
                       <div class="text-sm" style={{ 'font-weight': 600 }}>No shared notebooks yet</div>
                       <div class="text-sm">
-                        Sharing starts on the computer that has the notes: in Jotly there, point at the notebook in the sidebar and click its cloud icon, then pick your
+                        Sharing starts on the computer that has the notes: in NexaJot there, point at the notebook in the sidebar and click its cloud icon, then pick your
                         cloud folder. Once the cloud service has copied the new <code>Jotly</code> folder to this computer, the notebook shows up here.
                       </div>
                       <Show when={unshared().length > 0}>

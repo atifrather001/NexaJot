@@ -16,7 +16,7 @@ mod reminders;
 use app_state::AppState;
 
 fn main() {
-    // `Jotly --mcp`: run as Claude Desktop's connector (no window).
+    // `NexaJot --mcp`: run as Claude Desktop's connector (no window).
     if mcp::wants_mcp() {
         std::process::exit(mcp::run());
     }
@@ -31,7 +31,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .on_menu_event(|app, event| {
             if event.id().as_ref() == "about" {
-                // Show Jotly's own About window instead of the plain macOS panel.
+                // Show NexaJot's own About window instead of the plain macOS panel.
                 if let Some(win) = app.get_webview_window("main") {
                     let _ = win.show();
                     let _ = win.set_focus();
@@ -40,7 +40,7 @@ fn main() {
             }
         })
         .setup(|app| {
-            info!("Jotly desktop starting");
+            info!("NexaJot desktop starting");
             let state = AppState::new()?;
             let data_dir = app.path().app_data_dir()?;
             state.init_db_path(data_dir.as_path())?;
@@ -109,7 +109,7 @@ fn main() {
             // System tray / menu-bar agent.
             let new_note = MenuItem::with_id(app, "new_note", "New note", true, None::<&str>)?;
             let new_task = MenuItem::with_id(app, "new_task", "New task", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit Jotly", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit NexaJot", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&new_note, &new_task, &quit])?;
 
             let _tray = TrayIconBuilder::with_id("jotly-tray")
@@ -162,6 +162,7 @@ fn main() {
             commands::empty_trash,
             commands::list_note_tag_pairs,
             commands::export_note_cmd,
+            commands::save_contact_vcard,
             commands::export_library_cmd,
             // saved searches / structured search
             commands::list_saved_searches,
@@ -254,7 +255,7 @@ fn main() {
             commands::ai_apply_action_items,
         ])
         .build(tauri::generate_context!())
-        .expect("error while running Jotly application")
+        .expect("error while running NexaJot application")
         .run(|app, event| {
             // Back up to the cloud folder on quit if anything changed, so a long
             // interval (e.g. every 10 hours) never loses the last session.
@@ -267,16 +268,16 @@ fn main() {
         });
 }
 
-/// The window menu. On macOS the stock "About Jotly" item opens a bare system
-/// panel, so it is replaced by an item that opens Jotly's own About window.
+/// The window menu. On macOS the stock "About NexaJot" item opens a bare system
+/// panel, so it is replaced by an item that opens NexaJot's own About window.
 #[cfg(target_os = "macos")]
 fn app_menu(handle: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     {
         use tauri::menu::{PredefinedMenuItem as P, Submenu};
-        let about = MenuItem::with_id(handle, "about", "About Jotly", true, None::<&str>)?;
+        let about = MenuItem::with_id(handle, "about", "About NexaJot", true, None::<&str>)?;
         let app_menu = Submenu::with_items(
             handle,
-            "Jotly",
+            "NexaJot",
             true,
             &[
                 &about,

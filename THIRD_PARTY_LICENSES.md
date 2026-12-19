@@ -673,3 +673,7 @@ None. No GPL/AGPL/SSPL code is present in the dependency graph.
   disclosure is required for the shipped binary.
 - The JavaScript client bundle is audited separately with `pnpm audit` and
   `pnpm licenses list` in CI.
+- The Business card scanner ships **tesseract.js** and **tesseract.js-core**
+  (Apache-2.0, Tesseract OCR compiled to WebAssembly) and the English
+  `eng.traineddata` model from **@tesseract.js-data/eng** (Apache-2.0,
+  tesseract-ocr/tessdata). They run inside the app; nothing is downloaded.

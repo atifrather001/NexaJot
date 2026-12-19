@@ -20,7 +20,7 @@ export function EmailDialog(props: { app: App }) {
 function EmailDialogInner(props: { app: App; title: string; text: string }) {
   const app = props.app;
   const [to, setTo] = createSignal('');
-  const [subject, setSubject] = createSignal(props.title || 'Note from Jotly');
+  const [subject, setSubject] = createSignal(props.title || 'Note from NexaJot');
   const [provider, setProvider] = createSignal<MailProvider>(app.mailProvider());
   const [busy, setBusy] = createSignal(false);
   const recipients = () => parseRecipients(to());
@@ -81,7 +81,7 @@ function EmailDialogInner(props: { app: App; title: string; text: string }) {
             )}
           </For>
         </div>
-        <div class="field-hint">{PROVIDERS.find((p) => p.id === provider())?.hint}. Jotly remembers your choice.</div>
+        <div class="field-hint">{PROVIDERS.find((p) => p.id === provider())?.hint}. NexaJot remembers your choice.</div>
         <Show when={long()}>
           <div class="field-hint">This note is long: the email gets a shortened copy and the full text is copied for you to paste in. Gmail and Outlook.com fit more text.</div>
         </Show>

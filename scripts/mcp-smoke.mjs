@@ -1,15 +1,15 @@
-// Start Jotly as Claude Desktop does (`<exe> --mcp`, stdio pipes, no shell)
+// Start NexaJot as Claude Desktop does (`<exe> --mcp`, stdio pipes, no shell)
 // from a folder with spaces in its name, and check it answers MCP.
-// Usage: node scripts/mcp-smoke.mjs <path to the built Jotly executable>
+// Usage: node scripts/mcp-smoke.mjs <path to the built NexaJot executable>
 import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
 const built = process.argv[2];
-if (!built) throw new Error('give the path to the Jotly executable');
+if (!built) throw new Error('give the path to the NexaJot executable');
 const root = mkdtempSync(join(tmpdir(), 'jotly smoke '));
-const appDir = join(root, 'Jotly by NexaSecureAI');
+const appDir = join(root, 'NexaJot by NexaSecureAI');
 const dataDir = join(root, 'data');
 mkdirSync(appDir);
 mkdirSync(dataDir);

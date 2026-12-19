@@ -40,7 +40,7 @@ use yrs::{Doc, GetString, OffsetKind, Options, ReadTxn, StateVector, Text, Trans
 
 pub use text::merge3;
 
-/// File that marks a folder as a Jotly shared notebook.
+/// File that marks a folder as a NexaJot shared notebook.
 pub const MARKER: &str = "jotly-notebook.json";
 /// Folder created inside a cloud folder to hold shared notebooks.
 pub const APP_DIR: &str = "Jotly";
@@ -295,11 +295,11 @@ fn explain_io(path: &Path, e: &std::io::Error) -> String {
         std::io::ErrorKind::PermissionDenied => {
             if cfg!(target_os = "macos") {
                 format!(
-                    "Jotly isn't allowed to read {}. Open System Settings > Privacy & Security > Files and Folders (or Full Disk Access) and allow Jotly, then try again.",
+                    "NexaJot isn't allowed to read {}. Open System Settings > Privacy & Security > Files and Folders (or Full Disk Access) and allow NexaJot, then try again.",
                     path.display()
                 )
             } else {
-                format!("Jotly isn't allowed to read {}.", path.display())
+                format!("NexaJot isn't allowed to read {}.", path.display())
             }
         }
         _ => format!("Can't read {}: {e}", path.display()),
@@ -965,7 +965,7 @@ pub fn read_marker(folder: &Path) -> Option<NotebookMarker> {
 
 // ── Engine ────────────────────────────────────────────────────────────────
 
-/// Sync engine for one Jotly library. Not thread-safe: keep it behind a mutex.
+/// Sync engine for one NexaJot library. Not thread-safe: keep it behind a mutex.
 pub struct Engine {
     db_path: PathBuf,
     /// This library's attachment store (`jotly_store::BlobStore` root).
@@ -1159,9 +1159,9 @@ impl Engine {
             )?;
             let _ = std::fs::write(
                 folder.join("README.txt"),
-                "This folder is a Jotly notebook that is shared between computers.\r\n\
-                 Open it in Jotly with “Open shared notebook…”. Please don't edit or move the files inside by hand.\r\n\
-                 Each computer writes only to its own folder under devices/, and Jotly merges them.\r\n",
+                "This folder is a NexaJot notebook that is shared between computers.\r\n\
+                 Open it in NexaJot with “Open shared notebook…”. Please don't edit or move the files inside by hand.\r\n\
+                 Each computer writes only to its own folder under devices/, and NexaJot merges them.\r\n",
             );
         }
         let t = self.stamp();
@@ -1189,7 +1189,7 @@ impl Engine {
             }
             match found.len() {
                 0 => return Err(format!(
-                    "No shared notebook in {}. A shared notebook is created by sharing a notebook first: on the computer that has your notes, point at the notebook in Jotly's sidebar and click its cloud icon. \
+                    "No shared notebook in {}. A shared notebook is created by sharing a notebook first: on the computer that has your notes, point at the notebook in NexaJot's sidebar and click its cloud icon. \
                      When the cloud service has copied the new Jotly folder here, it appears in this list.",
                     folder.display()
                 )),
@@ -1203,10 +1203,10 @@ impl Engine {
                 }
             }
         };
-        let m = read_marker(folder).ok_or("This folder is not a Jotly shared notebook (no jotly-notebook.json). If it was just created on another computer, wait for the cloud service to finish downloading it.")?;
+        let m = read_marker(folder).ok_or("This folder is not a NexaJot shared notebook (no jotly-notebook.json). If it was just created on another computer, wait for the cloud service to finish downloading it.")?;
         if m.jotly > FORMAT {
             return Err(
-                "This notebook was made by a newer Jotly. Update Jotly on this computer first."
+                "This notebook was made by a newer NexaJot. Update NexaJot on this computer first."
                     .into(),
             );
         }

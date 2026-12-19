@@ -44,8 +44,8 @@ pub fn spawn(db_path: PathBuf, app: AppHandle) {
                     // Fire a native notification. The body stays generic so no
                     // note content leaks into the OS notification center.
                     let title = match r.target_type {
-                        jotly_core::ReminderTarget::Task => "Jotly task reminder",
-                        jotly_core::ReminderTarget::Note => "Jotly note reminder",
+                        jotly_core::ReminderTarget::Task => "NexaJot task reminder",
+                        jotly_core::ReminderTarget::Note => "NexaJot note reminder",
                     };
                     if let Err(e) = app
                         .notification()

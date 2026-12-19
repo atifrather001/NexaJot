@@ -3,7 +3,7 @@ import { useApp, type Share } from '../stores/app';
 
 /**
  * Share dialog: create/revoke public read-only links with optional password and
- * expiry, and invite other Jotly users with a role.
+ * expiry, and invite other NexaJot users with a role.
  */
 export function ShareDialog({ app, noteId, onClose }: { app: ReturnType<typeof useApp>; noteId: string; onClose: () => void }) {
   const [shares, setShares] = createSignal<Share[]>([]);
@@ -74,7 +74,7 @@ export function ShareDialog({ app, noteId, onClose }: { app: ReturnType<typeof u
           </Show>
         </ul>
 
-        <div class="text-sm text-fg-muted mb-2">Invite a Jotly user</div>
+        <div class="text-sm text-fg-muted mb-2">Invite a NexaJot user</div>
         <div class="flex gap-2 mb-3">
           <input class="input" placeholder="email@example.com" value={inviteEmail()} onInput={(e) => setInviteEmail(e.currentTarget.value)} />
           <select class="input" style={{ 'max-width': '110px' }} value={inviteRole()} onChange={(e) => setInviteRole(e.currentTarget.value)}>

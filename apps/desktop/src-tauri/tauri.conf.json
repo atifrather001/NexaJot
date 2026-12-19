@@ -1,6 +1,6 @@
 {
-  "productName": "Jotly by NexaSecureAI",
-  "version": "0.35.0",
+  "productName": "NexaJot by NexaSecureAI",
+  "version": "0.36.0",
   "identifier": "com.nexasecureai.jotly",
   "build": {
     "frontendDist": "../dist",
@@ -11,7 +11,7 @@
   "app": {
     "windows": [
       {
-        "title": "Jotly",
+        "title": "NexaJot",
         "width": 1440,
         "height": 900,
         "resizable": true,
@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' http://127.0.0.1:* ws://localhost:* wss://localhost:*;"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' http://127.0.0.1:* ws://localhost:* wss://localhost:*;"
     }
   },
   "bundle": {
@@ -32,7 +32,7 @@
     "copyright": "\u00a9 2026 NexaSecureAI",
     "category": "Productivity",
     "shortDescription": "Offline-first notes, tasks and knowledge.",
-    "longDescription": "Jotly by NexaSecureAI is a fast, private, offline-first notes and knowledge app with tasks, search, attachments, OCR, PDF annotations, encryption, sync and sharing.",
+    "longDescription": "NexaJot by NexaSecureAI (formerly Jotly) is a fast, private, offline-first notes and knowledge app with tasks, search, attachments, OCR, PDF annotations, encryption, sync and sharing.",
     "icon": [
       "icons/icon.icns",
       "icons/icon.ico",

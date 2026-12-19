@@ -297,7 +297,7 @@ export function RichEditor(props: EditorProps) {
         },
         handleDOMEvents: {
           click: (_view, ev) => {
-            // Cmd+click (Mac) / Ctrl+click (Windows) opens a link outside Jotly, after asking.
+            // Cmd+click (Mac) / Ctrl+click (Windows) opens a link outside NexaJot, after asking.
             const a = (ev.target as HTMLElement | null)?.closest?.('a[href]');
             if (a && (isMac ? ev.metaKey : ev.ctrlKey)) {
               ev.preventDefault();

@@ -22,6 +22,10 @@
   <key>com.apple.security.device.biometric</key>
   <true/>
 
+  <!-- Camera for the Business card scanner. -->
+  <key>com.apple.security.device.camera</key>
+  <true/>
+
   <!-- Whisper-free: no camera/mic by default; audio recording needs mic. -->
   <key>com.apple.security.device.audio-input</key>
   <true/>
