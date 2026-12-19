@@ -58,7 +58,7 @@ const init = await request('initialize', {
   capabilities: {},
   clientInfo: { name: 'smoke', version: '1' },
 });
-if (init.result?.serverInfo?.name !== 'jotly') fail(`bad initialize answer: ${JSON.stringify(init)}`);
+if (init.result?.serverInfo?.name !== 'nexajot') fail(`bad initialize answer: ${JSON.stringify(init)}`);
 child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
 const list = await request('tools/list');
 const names = (list.result?.tools ?? []).map((t) => t.name).join(',');

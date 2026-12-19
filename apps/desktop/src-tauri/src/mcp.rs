@@ -20,7 +20,10 @@ use serde_json::{json, Value};
 /// Tauri's bundle identifier: the app data folder's name.
 const IDENTIFIER: &str = "com.nexasecureai.jotly";
 /// The name NexaJot is listed under in Claude Desktop's settings.
-pub const SERVER_NAME: &str = "jotly";
+pub const SERVER_NAME: &str = "nexajot";
+/// The name used before the rename to NexaJot (0.36.0 and earlier). An entry
+/// under it that starts this app is moved to [`SERVER_NAME`].
+const LEGACY_SERVER_NAME: &str = "jotly";
 const SUPPORTED_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const LATEST_VERSION: &str = "2025-06-18";
 
@@ -634,9 +637,79 @@ pub fn add_to_claude_config(path: &Path, exe: &Path) -> Result<(), String> {
     if !servers.is_object() {
         *servers = json!({});
     }
+    // Drop the pre-rename entry when it starts a copy of this app, so Claude
+    // lists NexaJot once, under its new name.
+    if let Some(map) = servers.as_object_mut() {
+        if map.get(LEGACY_SERVER_NAME).is_some_and(is_our_entry) {
+            map.remove(LEGACY_SERVER_NAME);
+        }
+    }
     servers[SERVER_NAME] = server_entry(exe);
     let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
     std::fs::write(path, text + "\n").map_err(|e| format!("Couldn't save {}: {e}", path.display()))
+}
+
+/// An entry that starts this app (NexaJot or the old Jotly): its binary is
+/// `jotly-desktop` and it is started with `--mcp`.
+fn is_our_entry(entry: &Value) -> bool {
+    let cmd = entry["command"].as_str().unwrap_or("");
+    let file = cmd
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let our_binary = file.contains("jotly") || file.contains("nexajot");
+    our_binary
+        && entry["args"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|x| x == "--mcp"))
+}
+
+/// Whether a Claude settings entry for NexaJot should be moved to this copy:
+/// it starts an app that is gone, or the old "Jotly" app (renamed to NexaJot
+/// in 0.36.0, which installs to a new folder). Entries pointing at another
+/// existing NexaJot are left alone.
+fn entry_is_stale(entry: &Value, exe: &Path) -> bool {
+    let Some(cmd) = entry["command"].as_str() else {
+        return false;
+    };
+    if Path::new(cmd) == exe {
+        return false;
+    }
+    let old_name = cmd.contains("Jotly by NexaSecureAI") || cmd.contains("/Jotly.app/");
+    old_name || !Path::new(cmd).exists()
+}
+
+/// On startup: if Claude Desktop is set up to start NexaJot from a copy that
+/// no longer exists (for example the old Jotly app was uninstalled after the
+/// rename), point it at this copy. Never adds NexaJot where the user hadn't.
+/// Returns the files changed.
+#[tauri::command]
+pub fn claude_connector_repair() -> Vec<String> {
+    let Ok(exe) = current_exe() else {
+        return Vec::new();
+    };
+    if exe_location_warning(&exe).is_some() {
+        return Vec::new();
+    }
+    let mut fixed = Vec::new();
+    for h in claude_homes() {
+        let path = h.config;
+        let Some(cfg) = std::fs::read(&path).ok().and_then(|b| parse_lenient(&b)) else {
+            continue;
+        };
+        let entry = &cfg["mcpServers"][SERVER_NAME];
+        let legacy = &cfg["mcpServers"][LEGACY_SERVER_NAME];
+        let needs = (entry.is_object() && entry_is_stale(entry, &exe))
+            || (!entry.is_object() && legacy.is_object() && is_our_entry(legacy));
+        if needs {
+            match add_to_claude_config(&path, &exe) {
+                Ok(()) => fixed.push(path.display().to_string()),
+                Err(e) => tracing::warn!("Claude settings not repaired: {e}"),
+            }
+        }
+    }
+    fixed
 }
 
 /// Whether a settings file already starts this copy of NexaJot.
@@ -767,6 +840,49 @@ mod tests {
     use super::*;
     use std::sync::atomic::AtomicU32;
     use std::sync::Arc;
+
+    #[test]
+    fn stale_entries_follow_the_renamed_app() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir
+            .path()
+            .join("NexaJot by NexaSecureAI")
+            .join("jotly-desktop.exe");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, b"").unwrap();
+        let old = r"C:\Users\a\AppData\Local\Jotly by NexaSecureAI\jotly-desktop.exe";
+        assert!(entry_is_stale(
+            &json!({"command": old, "args": ["--mcp"]}),
+            &exe
+        ));
+        assert!(entry_is_stale(
+            &json!({"command": "/Applications/Jotly by NexaSecureAI.app/Contents/MacOS/jotly-desktop"}),
+            &exe
+        ));
+        let gone = dir.path().join("missing").join("jotly-desktop.exe");
+        assert!(entry_is_stale(
+            &json!({"command": gone.to_string_lossy()}),
+            &exe
+        ));
+        // This copy, or another NexaJot that still exists, is left alone.
+        assert!(!entry_is_stale(&server_entry(&exe), &exe));
+        let other = dir.path().join("other.exe");
+        std::fs::write(&other, b"").unwrap();
+        assert!(!entry_is_stale(
+            &json!({"command": other.to_string_lossy()}),
+            &exe
+        ));
+        assert!(!entry_is_stale(&json!({"url": "x"}), &exe));
+
+        // Repairing rewrites the entry and keeps the rest of the file.
+        let cfg = dir.path().join("claude_desktop_config.json");
+        std::fs::write(&cfg, format!(r#"{{"mcpServers":{{"jotly":{{"command":{},"args":["--mcp"]}},"other":{{"command":"x"}}}}}}"#, serde_json::to_string(old).unwrap())).unwrap();
+        add_to_claude_config(&cfg, &exe).unwrap();
+        let v: Value = serde_json::from_slice(&std::fs::read(&cfg).unwrap()).unwrap();
+        assert_eq!(v["mcpServers"]["nexajot"], server_entry(&exe));
+        assert!(v["mcpServers"].get("jotly").is_none());
+        assert_eq!(v["mcpServers"]["other"]["command"], "x");
+    }
 
     #[test]
     fn initialize_and_list_tools() {
@@ -1063,7 +1179,7 @@ mod tests {
         let v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(v["globalShortcut"], "Cmd+K");
         assert_eq!(v["mcpServers"]["other"]["command"], "x");
-        assert_eq!(v["mcpServers"]["jotly"]["args"][0], "--mcp");
+        assert_eq!(v["mcpServers"]["nexajot"]["args"][0], "--mcp");
         assert!(dir
             .path()
             .join("Claude/claude_desktop_config.json.jotly-backup")
