@@ -24,6 +24,7 @@ import { IconInfo, IconSettings } from './components/Icons';
 import { useApp } from './stores/app';
 import { listen } from '@tauri-apps/api/event';
 import { setLocale } from './i18n';
+import { call as invoke, isTauri } from './lib/api';
 
 export function App() {
   const app = useApp();
@@ -46,6 +47,15 @@ export function App() {
       }).catch(() => {});
     }, 1500);
     app.refreshLockStatus().catch(() => {});
+    // Claude Desktop set up for the old Jotly app (or a copy that is gone):
+    // point it at this NexaJot, then ask for a Claude restart.
+    if (isTauri()) {
+      invoke<string[]>('claude_connector_repair')
+        .then((fixed) => {
+          if (fixed.length) app.toast('Claude Desktop now uses NexaJot. Quit and reopen Claude Desktop to finish.', 'success');
+        })
+        .catch(() => {});
+    }
     // macOS app menu → "About NexaJot" opens our own About window.
     let unlistenAbout: (() => void) | undefined;
     listen('open-about', () => app.openAbout())

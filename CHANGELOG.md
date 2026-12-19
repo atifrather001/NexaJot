@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.37.0] — 2026-12-19 — Claude connector follows the rename
+
+### Fixed
+- After the rename, Claude Desktop could still be set up to start the old Jotly
+  app. NexaJot now fixes that by itself when it starts (only where Claude was
+  already set up for it) and asks you to restart Claude Desktop.
+- The connector is now listed in Claude Desktop as **nexajot** (was *jotly*);
+  the old entry is removed, so it shows once.
+
 ## [0.36.0] — 2026-12-19 — NexaJot, Idea and Business card templates
 
 ### Changed

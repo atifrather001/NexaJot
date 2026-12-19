@@ -247,6 +247,7 @@ fn main() {
             commands::clipper_info,
             mcp::claude_connector_info,
             mcp::claude_connector_add,
+            mcp::claude_connector_repair,
             // optional AI assistant
             commands::ai_get_settings,
             commands::ai_set_settings,
