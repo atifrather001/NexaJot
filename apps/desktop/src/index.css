@@ -672,3 +672,15 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .app-corner .icon-btn.active { color: var(--accent-text); background: var(--surface-hover, rgba(255,255,255,.06)); }
 .editor-topbar { padding-right: var(--corner-space); }
 .view-inner { padding-top: 48px; }
+
+/* Dragging notes onto a notebook */
+body.note-dragging, body.note-dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+.note-card.dragging { opacity: .5; }
+.nav-item.drop-target { background: var(--accent-alpha-20); box-shadow: inset 0 0 0 2px var(--accent-text); }
+.note-drag-ghost {
+  position: fixed; z-index: 100; pointer-events: none; display: flex; align-items: center; gap: 8px; max-width: 240px;
+  padding: 6px 10px; background: var(--surface); color: var(--fg); border: 1px solid var(--accent-text);
+  border-radius: var(--radius-input); box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: var(--fs-ui-default);
+}
+.note-drag-ghost span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-move-menu { max-width: 280px; max-height: 320px; overflow-y: auto; }

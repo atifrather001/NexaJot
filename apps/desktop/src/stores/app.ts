@@ -324,6 +324,9 @@ function useApp() {
 
   // ── UI helpers: toasts + in-app dialogs (window.prompt/confirm do not work in Tauri) ──
   let toastSeq = 0;
+  /** Notes being dragged from the list, and the notebook under the mouse. */
+  const [noteDrag, setNoteDrag] = createSignal<{ ids: string[]; x: number; y: number; over: string | null } | null>(null);
+
   function toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action']) {
     const id = ++toastSeq;
     setToasts((t) => [...t, { id, kind, text, action }]);
@@ -761,6 +764,28 @@ function useApp() {
       fail('Could not move note', e);
       throw e;
     }
+  }
+
+  /** Move notes to a notebook (or to none), with one Undo for all of them. */
+  async function moveNotes(ids: string[], notebook_id?: string) {
+    const from = new Map<string, string | undefined>();
+    for (const id of ids) {
+      const n = notes.find((x) => x.id === id);
+      const old = n?.notebook_id ?? undefined;
+      if (!n || old === notebook_id) continue;
+      try {
+        await moveNote(id, notebook_id);
+        from.set(id, old);
+      } catch { /* toast shown by moveNote */ }
+    }
+    if (!from.size) return;
+    const where = notebook_id ? `"${notebooks.find((n) => n.id === notebook_id)?.name ?? 'notebook'}"` : 'no notebook';
+    toast(`Moved ${from.size} note${from.size === 1 ? '' : 's'} to ${where}`, 'success', {
+      label: 'Undo',
+      run: () => void (async () => {
+        for (const [id, old] of from) await moveNote(id, old).catch(() => {});
+      })(),
+    });
   }
 
   async function duplicateNote(id: string) {
@@ -1468,6 +1493,9 @@ function useApp() {
     purgeNote,
     emptyTrash,
     moveNote,
+    moveNotes,
+    noteDrag,
+    setNoteDrag,
     duplicateNote,
     setPinned,
     setNoteTags,
