@@ -159,6 +159,11 @@ export interface ParsedMarkdownFile {
   tags: string[];
 }
 
+const MARKDOWN_EXT = /\.(md|markdown|mdown|txt)$/i;
+
+/** Files the Markdown import reads, by name (the OS often gives no MIME type for .md). */
+export const isMarkdownFile = (name: string) => MARKDOWN_EXT.test(name);
+
 /** Parse a .md file: YAML front matter (title, tags), first H1 as title, else the file name. */
 export function parseMarkdownFile(source: string, fileName: string): ParsedMarkdownFile {
   let md = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
@@ -186,7 +191,7 @@ export function parseMarkdownFile(source: string, fileName: string): ParsedMarkd
       md = md.replace(h1[0], '').replace(/^\n+/, '');
     }
   }
-  if (!title) title = fileName.replace(/\.(md|markdown|mdown|txt)$/i, '').trim() || 'Untitled';
+  if (!title) title = fileName.replace(MARKDOWN_EXT, '').trim() || 'Untitled';
   const html = markdownToHtml(md);
   for (const t of extractHashtags(md, true)) if (!tags.some((x) => x.toLowerCase() === t.toLowerCase())) tags.push(t);
   return { title, html, text: md, tags };

@@ -127,14 +127,14 @@ export function Sidebar(props: { app: App }) {
               <IconPlus size={14} />
             </button>
           </div>
-          <Show when={nbOpen() || !!app.noteDrag()}>
+          <Show when={nbOpen() || !!app.noteDrag() || !!app.fileDrag()}>
             <For each={app.notebooks()} fallback={<div class="text-caption text-fg-muted" style={{ padding: '4px 8px' }}>No notebooks yet.</div>}>
               {(nb) => (
                 <div
                   class="nav-item"
                   classList={{
                     active: inNotes() && f().kind === 'notebook' && (f() as { id: string }).id === nb.id,
-                    'drop-target': app.noteDrag()?.over === nb.id,
+                    'drop-target': (app.noteDrag() ?? app.fileDrag())?.over === nb.id,
                   }}
                   data-drop-notebook={nb.id}
                   role="button"

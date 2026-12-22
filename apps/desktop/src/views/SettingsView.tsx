@@ -3,7 +3,7 @@ import type { App } from '../stores/app';
 import { call, errorMessage, isTauri } from '../lib/api';
 import type { CloudBackupConfig } from '../stores/app';
 import { SharedStatus } from '../components/SharedNotebookDialog';
-import { getHashtagMode, setHashtagMode, type HashtagMode } from '../lib/markdown';
+import { getHashtagMode, isMarkdownFile, setHashtagMode, type HashtagMode } from '../lib/markdown';
 
 export function SettingsView(props: { app: App }) {
   const app = props.app;
@@ -174,7 +174,7 @@ export function SettingsView(props: { app: App }) {
   }
 
   async function onImportMarkdown(input: HTMLInputElement, asFolder: boolean) {
-    const files = Array.from(input.files ?? []).filter((f) => /\.(md|markdown|mdown|txt)$/i.test(f.name));
+    const files = Array.from(input.files ?? []).filter((f) => isMarkdownFile(f.name));
     if (files.length === 0) {
       input.value = '';
       setMsg('No Markdown (.md) files found.');

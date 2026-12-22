@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markdownToHtml } from './markdown';
+import { isMarkdownFile, markdownToHtml } from './markdown';
 
 describe('markdownToHtml checklists', () => {
   it('nests indented checklist items as subtasks', () => {
@@ -30,5 +30,12 @@ describe('markdownToHtml checklists', () => {
       '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>a</p></li>' +
         '<li data-type="taskItem" data-checked="true"><p>b</p></li></ul>',
     );
+  });
+});
+
+describe('isMarkdownFile', () => {
+  it('goes by the extension, in any case', () => {
+    expect(['a.md', 'B.MD', 'c.markdown', 'd.mdown', 'e.txt'].every(isMarkdownFile)).toBe(true);
+    expect(['a.pdf', 'md', 'notes', 'a.md.zip'].some(isMarkdownFile)).toBe(false);
   });
 });
