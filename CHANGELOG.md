@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.38.0] — 2026-12-22 — Drag notes between notebooks
+
+### Added
+- Drag a note from the list onto a notebook in the sidebar to move it there.
+  Select several notes first (Ctrl/Cmd-click or Shift-click) to drag them
+  together. Esc cancels a drag.
+- **Move to notebook…** in the right-click menu of a note, with *No notebook*
+  and *New notebook…*.
+- **Undo** after moving notes from the list, by dragging or from a menu.
+
 ## [0.37.0] — 2026-12-19 — Claude connector follows the rename
 
 ### Fixed

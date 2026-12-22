@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js';
 import type { App, SortKey } from '../stores/app';
 import { relativeTime, snippet } from '../lib/html';
+import { startNoteDrag } from '../lib/noteDrag';
 import { IconCopy, IconBook, IconLock, IconPlus, IconSearch, IconStar, IconTag, IconTrash, IconX } from '../components/Icons';
 
 export function NoteList(props: { app: App }) {
@@ -59,11 +60,7 @@ export function NoteList(props: { app: App }) {
   async function bulkMove(notebookId?: string) {
     const ids = targets();
     setBulkMenu(null);
-    let ok = 0;
-    for (const id of ids) {
-      try { await app.moveNote(id, notebookId); ok++; } catch { /* toast shown */ }
-    }
-    app.toast(`Moved ${ok} note${ok === 1 ? '' : 's'} to ${notebookId ? nbName(notebookId) ?? 'notebook' : 'no notebook'}`, 'success');
+    await app.moveNotes(ids, notebookId);
   }
   async function bulkTag(tagId: string | null) {
     setBulkMenu(null);
@@ -91,7 +88,7 @@ export function NoteList(props: { app: App }) {
   }
 
   // Right-click menu on a note card.
-  const [menu, setMenu] = createSignal<{ id: string; x: number; y: number } | null>(null);
+  const [menu, setMenu] = createSignal<{ id: string; x: number; y: number; move?: boolean } | null>(null);
   const closeMenu = () => setMenu(null);
   onMount(() => {
     const onDoc = (e: Event) => {
@@ -117,7 +114,31 @@ export function NoteList(props: { app: App }) {
     e.preventDefault();
     if (!isPicked(id)) { clearPicked(); app.setSelectedNoteId(id); }
     // Keep the menu inside the window.
-    setMenu({ id, x: Math.min(e.clientX, window.innerWidth - 210), y: Math.min(e.clientY, window.innerHeight - 170) });
+    setMenu({ id, x: Math.min(e.clientX, window.innerWidth - 210), y: Math.min(e.clientY, window.innerHeight - 200) });
+  }
+  /** Swap the right-click menu for the list of notebooks. */
+  function openMoveMenu() {
+    const m = menu();
+    if (!m) return;
+    const height = Math.min(320, (app.notebooks().length + 2) * 34 + 20);
+    setMenu({ ...m, move: true, y: Math.max(8, Math.min(m.y, window.innerHeight - height - 8)) });
+  }
+  async function moveFromMenu(notebookId?: string) {
+    const ids = targets(menu()!.id);
+    closeMenu();
+    await app.moveNotes(ids, notebookId);
+  }
+  async function moveToNewNotebook() {
+    const ids = targets(menu()!.id);
+    closeMenu();
+    const name = await app.promptText('New notebook', { placeholder: 'Notebook name', confirmLabel: 'Create and move' });
+    if (!name) return;
+    try {
+      const nb = await app.createNotebook(name);
+      await app.moveNotes(ids, nb.id);
+    } catch (e) {
+      app.fail('Could not create notebook', e);
+    }
   }
   async function trash(id: string) {
     closeMenu();
@@ -282,11 +303,12 @@ export function NoteList(props: { app: App }) {
               <div class="note-row" onContextMenu={(e) => openMenu(e, n.id)}>
               <button
                 class="note-card"
-                classList={{ active: app.selectedNoteId() === n.id, picked: isPicked(n.id) }}
+                classList={{ active: app.selectedNoteId() === n.id, picked: isPicked(n.id), dragging: !!app.noteDrag()?.ids.includes(n.id) }}
                 data-note-id={n.id}
                 role="option"
                 aria-selected={app.selectedNoteId() === n.id || isPicked(n.id)}
                 onMouseDown={(e) => { if (e.shiftKey || e.ctrlKey || e.metaKey) e.preventDefault(); }}
+                onPointerDown={(e) => startNoteDrag(app, e, () => targets(n.id))}
                 onClick={(e) => clickNote(e, n.id)}
               >
                 <div class="flex items-center" style={{ gap: '6px' }}>
@@ -334,12 +356,31 @@ export function NoteList(props: { app: App }) {
           const n = () => app.notes().find((x) => x.id === m().id);
           const many = () => targets(m().id).length > 1;
           return (
+            <Show when={!m().move} fallback={
+              <div class="menu note-ctx-menu note-move-menu" role="menu" aria-label="Move to notebook" style={{ position: 'fixed', left: `${m().x}px`, top: `${m().y}px`, 'margin-top': '0' }}>
+                <For each={app.notebooks()}>
+                  {(nb) => (
+                    <button class="menu-item" role="menuitem" onClick={() => void moveFromMenu(nb.id)}>
+                      <IconBook size={14} /> <span class="flex-1">{nb.name}</span>
+                      <Show when={!many() && n()?.notebook_id === nb.id}>✓</Show>
+                    </button>
+                  )}
+                </For>
+                <div class="menu-sep" />
+                <button class="menu-item" role="menuitem" onClick={() => void moveFromMenu(undefined)}>
+                  <IconX size={14} /> No notebook
+                </button>
+                <button class="menu-item" role="menuitem" onClick={() => void moveToNewNotebook()}>
+                  <IconPlus size={14} /> New notebook…
+                </button>
+              </div>
+            }>
             <Show when={!many()} fallback={
               <div class="menu note-ctx-menu" role="menu" style={{ position: 'fixed', left: `${m().x}px`, top: `${m().y}px`, 'margin-top': '0' }}>
                 <button class="menu-item" role="menuitem" onClick={() => { closeMenu(); setBulkMenu('tag'); }}>
                   <IconTag size={14} /> Add tag to {picked().size} notes…
                 </button>
-                <button class="menu-item" role="menuitem" onClick={() => { closeMenu(); setBulkMenu('move'); }}>
+                <button class="menu-item" role="menuitem" onClick={openMoveMenu}>
                   <IconBook size={14} /> Move {picked().size} notes to notebook…
                 </button>
                 <button class="menu-item" role="menuitem" onClick={() => { closeMenu(); void bulkShortcut(targets(m().id)); }}>
@@ -357,13 +398,27 @@ export function NoteList(props: { app: App }) {
               <button class="menu-item" role="menuitem" onClick={() => { closeMenu(); void app.duplicateNote(m().id); }}>
                 <IconCopy size={14} /> Duplicate
               </button>
+              <button class="menu-item" role="menuitem" onClick={openMoveMenu}>
+                <IconBook size={14} /> Move to notebook…
+              </button>
               <button class="menu-item danger" role="menuitem" onClick={() => void trash(m().id)}>
                 <IconTrash size={14} /> Move to trash
               </button>
             </div>
             </Show>
+            </Show>
           );
         }}
+      </Show>
+      <Show when={app.noteDrag()}>
+        {(d) => (
+          <div class="note-drag-ghost" style={{ left: `${d().x + 12}px`, top: `${d().y + 10}px` }}>
+            <IconBook size={14} />
+            <span>
+              {d().ids.length > 1 ? `${d().ids.length} notes` : app.notes().find((x) => x.id === d().ids[0])?.title || 'Untitled'}
+            </span>
+          </div>
+        )}
       </Show>
     </section>
   );
