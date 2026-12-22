@@ -327,6 +327,9 @@ function useApp() {
   /** Notes being dragged from the list, and the notebook under the mouse. */
   const [noteDrag, setNoteDrag] = createSignal<{ ids: string[]; x: number; y: number; over: string | null } | null>(null);
 
+  /** Files from the computer held over the window, and the drop target under them. */
+  const [fileDrag, setFileDrag] = createSignal<{ over: string | null } | null>(null);
+
   function toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action']) {
     const id = ++toastSeq;
     setToasts((t) => [...t, { id, kind, text, action }]);
@@ -1124,8 +1127,12 @@ function useApp() {
     await loadAll();
     return r;
   }
-  /** Import .md/.txt files. Each file becomes a note; front matter and #hashtags become tags. */
-  async function importMarkdownFiles(files: { name: string; text: string; folder?: string }[], defaultNotebook = 'Imported Markdown') {
+  /**
+   * Import .md/.txt files. Each file becomes a note; front matter and #hashtags become tags.
+   * With `into`, every note goes to that notebook (null: no notebook); otherwise to the
+   * notebook named after the file's folder, or "Imported Markdown".
+   */
+  async function importMarkdownFiles(files: { name: string; text: string; folder?: string }[], into?: { notebookId: string | null }) {
     const nbCache = new Map<string, string>();
     async function notebookId(name: string) {
       const key = name.toLowerCase();
@@ -1143,25 +1150,25 @@ function useApp() {
       tagCache.set(key, t.id);
       return t.id;
     }
-    let imported = 0;
+    const ids: string[] = [];
     const failed: string[] = [];
     for (const f of files) {
       try {
         const parsed = parseMarkdownFile(f.text, f.name);
-        const nb = await notebookId(f.folder || defaultNotebook);
+        const nb = into ? into.notebookId : await notebookId(f.folder || 'Imported Markdown');
         const note = (await invoke('create_note', { title: parsed.title, body: parsed.text, notebookId: nb, bodyHtml: parsed.html })) as Note;
+        ids.push(note.id);
         if (parsed.tags.length) {
-          const ids = [] as string[];
-          for (const t of parsed.tags) ids.push(await tagId(t));
-          await invoke('set_note_tags', { noteId: note.id, tagIds: ids });
+          const tagIds: string[] = [];
+          for (const t of parsed.tags) tagIds.push(await tagId(t));
+          await invoke('set_note_tags', { noteId: note.id, tagIds });
         }
-        imported++;
       } catch (e) {
         failed.push(`${f.name}: ${errorMessage(e)}`);
       }
     }
     await loadAll();
-    return { imported, failed };
+    return { imported: ids.length, ids, failed };
   }
   // ── Shared notebooks (live sync through a cloud-synced folder) ──
   const [sharedNotebooks, setSharedNotebooks] = createSignal<SharedNotebook[]>([]);
@@ -1496,6 +1503,8 @@ function useApp() {
     moveNotes,
     noteDrag,
     setNoteDrag,
+    fileDrag,
+    setFileDrag,
     duplicateNote,
     setPinned,
     setNoteTags,

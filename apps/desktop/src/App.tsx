@@ -9,6 +9,7 @@ import { Show, Switch, Match, createSignal, onMount, onCleanup } from 'solid-js'
 // Views
 import { Sidebar } from './views/Sidebar';
 import { NoteList } from './views/NoteList';
+import { installFileDrop } from './lib/fileDrop';
 import { NoteEditor } from './views/NoteEditor';
 import { Home } from './views/Home';
 import { Trash } from './views/Trash';
@@ -33,6 +34,7 @@ export function App() {
 
   onMount(() => {
     setLocale('en');
+    onCleanup(installFileDrop(app));
     app.loadAll();
     app.loadTemplates();
     // Another computer saved newer notes to the shared backup folder?

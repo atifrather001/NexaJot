@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.39.0] — 2026-12-22 — Drop Markdown files, right-click fixes
+
+### Added
+- Drag `.md` or `.txt` files from Finder or File Explorer onto a notebook in the
+  sidebar to import them there as notes. Dropping them on the note list imports
+  them into the notebook that is open. Undo moves the new notes to the trash.
+
+### Fixed
+- **Add to Shortcuts** and **Duplicate** in the right-click menu of a note did
+  nothing. The same went for toggling Shortcuts for several selected notes.
+
 ## [0.38.0] — 2026-12-22 — Drag notes between notebooks
 
 ### Added

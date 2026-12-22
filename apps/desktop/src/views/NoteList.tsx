@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js';
 import type { App, SortKey } from '../stores/app';
 import { relativeTime, snippet } from '../lib/html';
+import { DROP_LIST } from '../lib/fileDrop';
 import { startNoteDrag } from '../lib/noteDrag';
 import { IconCopy, IconBook, IconLock, IconPlus, IconSearch, IconStar, IconTag, IconTrash, IconX } from '../components/Icons';
 
@@ -187,7 +188,7 @@ export function NoteList(props: { app: App }) {
   }
 
   return (
-    <section class="flex flex-col h-full" aria-label="Notes">
+    <section class="flex flex-col h-full" classList={{ 'file-drop': app.fileDrag()?.over === DROP_LIST }} data-drop-list aria-label="Notes">
       <div class="note-list-header">
         <div class="flex items-center justify-between" style={{ 'margin-bottom': '10px', gap: '8px' }}>
           <div style={{ 'min-width': '0' }}>
@@ -353,6 +354,7 @@ export function NoteList(props: { app: App }) {
       </div>
       <Show when={menu()}>
         {(m) => {
+          // m() and n() can't be read after closeMenu(): Solid throws on a closed <Show>.
           const n = () => app.notes().find((x) => x.id === m().id);
           const many = () => targets(m().id).length > 1;
           return (
@@ -383,7 +385,7 @@ export function NoteList(props: { app: App }) {
                 <button class="menu-item" role="menuitem" onClick={openMoveMenu}>
                   <IconBook size={14} /> Move {picked().size} notes to notebook…
                 </button>
-                <button class="menu-item" role="menuitem" onClick={() => { closeMenu(); void bulkShortcut(targets(m().id)); }}>
+                <button class="menu-item" role="menuitem" onClick={() => { const ids = targets(m().id); closeMenu(); void bulkShortcut(ids); }}>
                   <IconStar size={14} /> Toggle Shortcuts for {picked().size} notes
                 </button>
                 <button class="menu-item danger" role="menuitem" onClick={() => void trash(m().id)}>
@@ -392,10 +394,10 @@ export function NoteList(props: { app: App }) {
               </div>
             }>
             <div class="menu note-ctx-menu" role="menu" style={{ position: 'fixed', left: `${m().x}px`, top: `${m().y}px`, 'margin-top': '0' }}>
-              <button class="menu-item" role="menuitem" onClick={() => { closeMenu(); const x = n(); if (x) void app.setPinned(x.id, !x.pinned); }}>
+              <button class="menu-item" role="menuitem" onClick={() => { const x = n(); closeMenu(); if (x) void app.setPinned(x.id, !x.pinned).catch(() => {}); }}>
                 <IconStar size={14} /> {n()?.pinned ? 'Remove from Shortcuts' : 'Add to Shortcuts'}
               </button>
-              <button class="menu-item" role="menuitem" onClick={() => { closeMenu(); void app.duplicateNote(m().id); }}>
+              <button class="menu-item" role="menuitem" onClick={() => { const { id } = m(); closeMenu(); void app.duplicateNote(id); }}>
                 <IconCopy size={14} /> Duplicate
               </button>
               <button class="menu-item" role="menuitem" onClick={openMoveMenu}>
