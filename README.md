@@ -1,6 +1,10 @@
 # NexaJot by NexaSecureAI
 
-Offline-first, privacy-focused note-taking and personal knowledge app for macOS and Windows.
+**[Download NexaJot](https://atifrather001.github.io/NexaJot/)**
+
+![NexaJot](docs/screens/app.png)
+
+A free, open source note-taking app for macOS and Windows. Offline-first and privacy-focused: your notes stay on your computer.
 
 Built with **Tauri 2.x**, **Rust**, **SolidJS**, **SQLite**, and **ProseMirror**. No Electron, no Chromium.
 
