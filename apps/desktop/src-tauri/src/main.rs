@@ -12,6 +12,7 @@ mod commands;
 mod folder_sync;
 mod mcp;
 mod reminders;
+mod updates;
 
 use app_state::AppState;
 
@@ -29,7 +30,27 @@ fn main() {
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .manage(updates::Updates::default())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                let app = window.app_handle();
+                match window.label() {
+                    // Closing the update window stops a check or download.
+                    updates::WINDOW => updates::cancel(app),
+                    // Don't keep NexaJot running for the update window alone.
+                    "main" => {
+                        if let Some(win) = app.get_webview_window(updates::WINDOW) {
+                            let _ = win.close();
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        })
         .on_menu_event(|app, event| {
+            if event.id().as_ref() == "updates" {
+                updates::show(app);
+            }
             if event.id().as_ref() == "about" {
                 // Show NexaJot's own About window instead of the plain macOS panel.
                 if let Some(win) = app.get_webview_window("main") {
@@ -109,8 +130,15 @@ fn main() {
             // System tray / menu-bar agent.
             let new_note = MenuItem::with_id(app, "new_note", "New note", true, None::<&str>)?;
             let new_task = MenuItem::with_id(app, "new_task", "New task", true, None::<&str>)?;
+            let check = MenuItem::with_id(
+                app,
+                "tray-updates",
+                "Check for Updates…",
+                true,
+                None::<&str>,
+            )?;
             let quit = MenuItem::with_id(app, "quit", "Quit NexaJot", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&new_note, &new_task, &quit])?;
+            let menu = Menu::with_items(app, &[&new_note, &new_task, &check, &quit])?;
 
             let _tray = TrayIconBuilder::with_id("jotly-tray")
                 .icon(app.default_window_icon().unwrap().clone())
@@ -118,6 +146,9 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "quit" => app.exit(0),
+                    "tray-updates" => updates::show(app),
+                    // The window menu's items also arrive here; they have their own handler.
+                    "updates" | "about" => {}
                     _ => {
                         // Show the main window for other actions.
                         if let Some(win) = app.get_webview_window("main") {
@@ -212,6 +243,9 @@ fn main() {
             commands::is_locked,
             commands::set_app_lock,
             commands::app_info,
+            updates::check_for_updates,
+            updates::updates_state,
+            updates::updates_act,
             commands::open_project_url,
             commands::open_external_url,
             commands::third_party_licenses,
@@ -276,12 +310,14 @@ fn app_menu(handle: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     {
         use tauri::menu::{PredefinedMenuItem as P, Submenu};
         let about = MenuItem::with_id(handle, "about", "About NexaJot", true, None::<&str>)?;
+        let check = MenuItem::with_id(handle, "updates", "Check for Updates…", true, None::<&str>)?;
         let app_menu = Submenu::with_items(
             handle,
             "NexaJot",
             true,
             &[
                 &about,
+                &check,
                 &P::separator(handle)?,
                 &P::services(handle, None)?,
                 &P::separator(handle)?,

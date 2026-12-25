@@ -112,9 +112,8 @@ cd src-tauri
 cargo tauri build            # DMG on macOS, MSI + NSIS EXE on Windows
 ```
 
-Bundling with `createUpdaterArtifacts` requires the updater signing key; see
-[docs/release.md](../release.md). For a quick local bundle use
-`cargo tauri build --no-bundle`, or set the env vars described there.
+For a quick local build without installers use `cargo tauri build --no-bundle`.
+See [docs/release.md](../release.md) for signing and releases.
 
 ## Troubleshooting
 

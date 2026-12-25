@@ -259,6 +259,11 @@ function useApp() {
     if (!isTauri()) return { name: 'NexaJot', version: 'demo', tauri: '-', webview: '-', os: navigator.platform || 'Browser', arch: '' };
     return (await invoke('app_info')) as AppInfo;
   }
+  /** Look for a newer version. The result shows in its own small window. */
+  async function checkForUpdates() {
+    if (!isTauri()) { toast('Updates can only be checked in the NexaJot app'); return; }
+    try { await invoke('check_for_updates'); } catch (e) { fail('Could not check for updates', e); }
+  }
   async function openProjectUrl(url: string) {
     if (!isTauri()) { window.open(url, '_blank', 'noopener'); return; }
     try { await invoke('open_project_url', { url }); } catch (e) { fail('Could not open link', e); }
@@ -1578,6 +1583,7 @@ function useApp() {
     closeAbout,
     appInfo,
     openProjectUrl,
+    checkForUpdates,
     openExternalUrl,
     openNoteLink,
     emailDraft,

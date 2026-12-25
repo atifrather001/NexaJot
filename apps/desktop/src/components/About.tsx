@@ -89,6 +89,7 @@ export function AboutDialog(props: { app: App }) {
                 <button class="btn btn-ghost about-btn" onClick={() => app.openProjectUrl(`${REPO}/issues/new`)}><IconBug /> Report issue</button>
                 <button class="btn btn-ghost about-btn" onClick={showLicenses}><IconFile /> Licenses</button>
               </div>
+              <button class="btn btn-ghost about-btn about-update" onClick={() => app.checkForUpdates()}>Check for Updates</button>
               <pre class="about-info">{versionText()}</pre>
               <button class="about-copy" onClick={copyInfo}><IconCopy /> {copied() ? 'Copied' : 'Copy version info'}</button>
               <div class="about-footer">

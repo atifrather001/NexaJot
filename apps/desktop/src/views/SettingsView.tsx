@@ -277,7 +277,10 @@ export function SettingsView(props: { app: App }) {
       <section class="card mb-4">
         <div class="flex items-center justify-between mb-2">
           <div class="font-medium text-sm">Hashtags</div>
-          <button class="btn btn-sm btn-ghost" onClick={() => app.openAbout()}>About NexaJot</button>
+          <div class="flex items-center gap-2">
+            <button class="btn btn-sm btn-ghost" onClick={() => app.checkForUpdates()}>Check for Updates</button>
+            <button class="btn btn-sm btn-ghost" onClick={() => app.openAbout()}>About NexaJot</button>
+          </div>
         </div>
         <label class="flex items-center gap-2 text-sm">
           Turn #words into tags
