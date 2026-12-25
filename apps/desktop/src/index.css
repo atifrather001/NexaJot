@@ -685,3 +685,18 @@ body.note-dragging, body.note-dragging * { cursor: grabbing !important; user-sel
 }
 .note-drag-ghost span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-move-menu { max-width: 280px; max-height: 320px; overflow-y: auto; }
+
+/* Check for Updates: its own small window (updates.html) */
+.about-update { width: 100%; margin-top: 10px; }
+body.updates { display: grid; grid-template-columns: 56px 1fr; gap: 0 18px; padding: 20px 24px 18px; user-select: none; -webkit-user-select: none; cursor: default; }
+.updates img { border-radius: 12px; }
+.updates main { display: flex; flex-direction: column; min-width: 0; }
+.updates h1 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.updates p { color: var(--fg-muted); font-size: 13px; line-height: 1.5; }
+.updates.error p { color: var(--fg); }
+.updates progress { width: 100%; height: 8px; margin-top: 10px; accent-color: var(--accent); }
+.updates progress[value] { appearance: none; -webkit-appearance: none; border-radius: 4px; overflow: hidden; background: var(--input); }
+.updates progress[value]::-webkit-progress-bar { background: var(--input); }
+.updates progress[value]::-webkit-progress-value { background: var(--accent); }
+.updates-buttons { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; }
+.updates [hidden] { display: none; }

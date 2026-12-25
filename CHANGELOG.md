@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.40.0] — 2026-12-25 — Check for Updates
+
+### Added
+- **Check for Updates** in the NexaJot menu on a Mac, the tray menu, Settings
+  and About. One click finds the newest version, downloads the installer for
+  your computer, checks that the file is intact and opens it. You finish the
+  install: on a Mac, drag NexaJot into Applications; on Windows, follow the
+  installer. NexaJot looks for updates only when you click.
+
+Versions up to 0.39.0 don't have this, so update those by hand once.
+
 ## [0.39.0] — 2026-12-22 — Drop Markdown files, right-click fixes
 
 ### Added

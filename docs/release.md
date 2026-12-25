@@ -6,7 +6,6 @@
 |----------|----------|-------|
 | macOS (Apple Silicon + Intel) | `Jotly by NexaSecureAI_<version>_aarch64.dmg` / `_x64.dmg` | DMG with branded background, app + Applications symlink |
 | Windows 10/11 | `Jotly by NexaSecureAI_<version>_x64-setup.exe` (NSIS) and `.msi` (WiX) | per-user install, no admin prompt |
-| Auto-update | `.tar.gz` + `.sig` (macOS), `.nsis.zip` + `.sig` (Windows) | signed manifest served from `updates.nexasecureai.com` |
 
 ## Versioning
 
@@ -51,22 +50,19 @@ minor bumps (0.1.0 … 0.11.0).
    Get-AuthenticodeSignature "Jotly by NexaSecureAI_0.11.0_x64-setup.exe" | Format-List
    ```
 
-## Auto-update
+## Updates
 
-- `plugins.updater` in `tauri.conf.json` points at
-  `https://updates.nexasecureai.com/jotly/{{target}}/{{arch}}/{{current_version}}`.
-- Replace the placeholder `pubkey` with the minisign public key generated once:
-  ```bash
-  pnpm tauri signer generate -w ~/.tauri/jotly.key
-  # put the printed public key into tauri.conf.json → plugins.updater.pubkey
-  # export the private key + password to CI as TAURI_SIGNING_PRIVATE_KEY /
-  # TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-  ```
-- Publish the generated `latest.json` next to the signed artifacts. The app
-  checks on launch, downloads in the background, and shows a "Restart to update"
-  affordance (never force-restarts).
-- Staged rollout is server-side: the update endpoint returns `204` for clients
-  outside the current cohort.
+The app never updates itself. **Check for Updates** (`src-tauri/src/updates.rs`)
+reads the newest published GitHub release, downloads the installer for the
+computer into Downloads, checks it against the SHA-256 GitHub publishes for the
+file, and opens it. The user finishes the install.
+
+- Keep the file names the release workflow gives the `.dmg`, `-setup.exe` and
+  `.msi`. A copy in Program Files gets the `.msi`, every other Windows copy the
+  `-setup.exe`.
+- Drafts and pre-releases are ignored. Until a file is attached, computers that
+  need it are told that it isn't available yet.
+- No updater signing key is needed, so `createUpdaterArtifacts` stays `false`.
 
 ## CI
 
@@ -82,5 +78,5 @@ memory, search latency). A release is cut only when the bench job is green and
 - [ ] Bench budgets within target (Apple Silicon + Windows).
 - [ ] CHANGELOG entry written.
 - [ ] DMG notarized + stapled; MSI/EXE signed.
-- [ ] Updater manifest published with signatures.
+- [ ] DMG, setup EXE and MSI all attached to the published release.
 - [ ] `THIRD_PARTY_LICENSES.md` regenerated.

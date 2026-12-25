@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Check for Updates</title>
+  </head>
+  <body class="updates">
+    <img src="/jotly-logo.png" alt="" width="56" height="56" />
+    <main>
+      <div role="status"><h1 id="title"></h1><p id="text"></p></div>
+      <progress id="progress" aria-label="Download progress" hidden></progress>
+      <div class="updates-buttons">
+        <button id="later" class="btn btn-ghost btn-sm" hidden></button>
+        <button id="act" class="btn btn-primary btn-sm"></button>
+      </div>
+    </main>
+    <script type="module" src="/src/updates.ts"></script>
+  </body>
+</html>

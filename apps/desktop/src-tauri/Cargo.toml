@@ -29,6 +29,9 @@ jotly-ai = { path = "../../../crates/jotly-ai" }
 jotly-folder-sync = { path = "../../../crates/jotly-folder-sync" }
 axum = { version = "0.8" }
 rand = "0.8"
+sha2 = "0.10"
+# Check for Updates. native-tls uses the system's own certificates and TLS.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 base64 = { version = "0.22", default-features = false, features = ["std", "alloc"] }
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 

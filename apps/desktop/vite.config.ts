@@ -39,6 +39,8 @@ export default defineConfig(() => {
       modulePreload: { polyfill: false },
       outDir: 'dist',
       emptyOutDir: true,
+      // The app, and the small Check for Updates window.
+      rollupOptions: { input: [join(here, 'index.html'), join(here, 'updates.html')] },
     },
     resolve: {
       conditions: ['browser'],
