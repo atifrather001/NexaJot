@@ -3,6 +3,7 @@
 // for development and UI tests. Never used inside the desktop app.
 
 import { htmlToText } from './html';
+import { tagMatches } from './tagSearch';
 
 type Row = Record<string, any>;
 interface Db {
@@ -159,8 +160,12 @@ export async function mockInvoke(cmd: string, a: Record<string, any>): Promise<u
       return db.notes.filter((n) => !n.deleted_at && !n.encrypted && textMatch(n, a.query)).map((n) => ({ id: n.id, title: n.title, score: 1 }));
     case 'search_with_filters': {
       const f = a.filters ?? {};
-      const text = (f.text ?? '').replace(/\b(notebook|tag|created|updated|todo|intitle|any):\S+/g, '').trim();
-      const hits = db.notes.filter((n) => !n.deleted_at && !n.encrypted && (!text || textMatch(n, text))
+      const typedTags = [...(f.text ?? '').matchAll(/(?:^|\s)(?:#|tag:#?)([^\s*]+)/g)].map((m) => m[1]);
+      const hasTag = (n: Row, typed: string) =>
+        db.tags.some((t) => !t.deleted_at && tagMatches(t.name, typed) && db.noteTags.some((p) => p.note_id === n.id && p.tag_id === t.id));
+      const text = (f.text ?? '').replace(/(^|\s)#\S*/g, ' ').replace(/\b(notebook|tag|created|updated|todo|intitle|any):\S+/g, '').trim();
+      const hits = db.notes.filter((n) => !n.deleted_at && !n.encrypted && (text || typedTags.length) && (!text || textMatch(n, text))
+        && typedTags.every((t) => hasTag(n, t))
         && (!f.notebook_id || n.notebook_id === f.notebook_id)
         && (!f.tag_ids?.length || f.tag_ids.every((t: string) => db.noteTags.some((p) => p.note_id === n.id && p.tag_id === t))))
         .map((n) => ({ id: n.id, title: n.title, score: 1 }));
