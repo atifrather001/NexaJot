@@ -11,15 +11,12 @@ ignore = [
     # chrono: used directly across the workspace for timestamps. No
     # successor crate yet; revisit when the ecosystem moves (e.g. jiff).
     "RUSTSEC-2026-0543",
-    # derivative, zbus_names, zvariant, zvariant_derive: pulled in by zbus
-    # (Linux D-Bus, via the keyring crate in jotly-crypto and via Tauri).
-    # Only used on Linux; fixed when keyring/Tauri update their zbus.
-    "RUSTSEC-2024-0388",
+    # zbus_names, zvariant, zvariant_derive: pulled in by zbus 5 (Linux
+    # D-Bus, via tauri-plugin-notification). Only used on Linux; fixed when
+    # the plugin moves to zbus 6.
     "RUSTSEC-2026-0371",
     "RUSTSEC-2026-0370",
     "RUSTSEC-2026-0372",
-    # instant: transitive (timer shim for older async crates).
-    "RUSTSEC-2024-0384",
     # smallstr: transitive via the CRDT library used by jotly-sync and
     # jotly-folder-sync.
     "RUSTSEC-2026-0215",

@@ -95,8 +95,8 @@ All items in `docs/security.md` are checked, including:
    app lock (startup and inactivity) hides the UI but does not encrypt the
    database; only notes you encrypt are protected at rest. Encrypting a note
    deletes its earlier plaintext version snapshots.
-6. **Touch ID / Windows Hello** unlock is wired through the entitlements and the
-   keychain abstraction; the biometric prompt is a packaging-phase integration.
+6. **Touch ID / Windows Hello** unlock is not implemented. Unlocking always uses
+   the passphrase.
 7. **Bench numbers** depend on CI hardware and are not reproducible in this
    sandbox; the harness and budgets are in place.
 

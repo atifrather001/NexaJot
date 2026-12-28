@@ -14,7 +14,7 @@ Jotly is a local-first, privacy-focused notes app. Assets and adversaries:
 | Clipboard / paste | Malicious HTML | Allowlist sanitizer strips scripts/handlers/`javascript:` URLs |
 
 Out of scope: a compromised OS root, physical access with the library unlocked,
-and side channels in the OS keychain.
+and side channels.
 
 ## Encryption
 
@@ -23,8 +23,8 @@ and side channels in the OS keychain.
 - **Per-note**: XChaCha20-Poly1305 (24-byte nonce, 16-byte tag). The encrypted
   payload (nonce/ciphertext/algorithm/version) is stored as JSON in
   `notes.body_ydoc`; `notes.body_text` is cleared so no plaintext is written.
-- **Key storage**: OS keychain (macOS Keychain / Windows Credential Manager via
-  the `keyring` crate) or the in-memory session key.
+- **Key storage**: the key is never stored. It is derived from the passphrase on
+  unlock and kept in memory as the session key.
 - **Encrypted content is excluded from FTS**: because `body_text` is cleared,
   the FTS5 triggers index an empty body; search returns nothing for it while
   encrypted. Decryption re-indexes the plaintext.
@@ -51,8 +51,6 @@ and side channels in the OS keychain.
   into the OS notification center.
 - Backups are written with `VACUUM INTO` + fsync; restoring verifies a logical
   content hash.
-- The keychain-backed crypto test is `#[ignore]`d in headless CI (no keychain
-  session); it runs on a real desktop.
 
 ## Security checklist
 

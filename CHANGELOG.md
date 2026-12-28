@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.42.0] — 2026-12-28 — Security notice cleanup
+
+### Security
+- Updated `zbus`, a Linux-only library, to versions that fix RUSTSEC-2026-0724.
+  The Mac and Windows apps don't use it.
+- Removed the `keyring` library. NexaJot never used it: your passphrase opens
+  your locked notes, and the key is kept in memory only while they are unlocked.
+
 ## [0.41.0] — 2026-12-28 — Search by #tag
 
 ### Added
