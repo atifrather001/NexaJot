@@ -12,7 +12,7 @@ Jotly is a single-writer, event-driven, local-first desktop app. All data access
 | jotly-store | SQLite schema, versioned forward-only migrations, repositories |
 | jotly-search | FTS5 indexing, query parser, BM25 ranking |
 | jotly-sync | CRDT (Yjs/yrs) + HLC sync protocol, client + shared types |
-| jotly-crypto | Key management (Argon2id, XChaCha20-Poly1305), OS keychain |
+| jotly-crypto | Key management (Argon2id, XChaCha20-Poly1305) |
 | jotly-ocr | Platform OCR adapters (macOS Vision, Windows.Media.Ocr) |
 | jotly-import | .enex, Markdown, HTML, plain text, media folder importers |
 | jotly-export | Markdown, HTML, PDF, .enex, JSON exporters |
@@ -33,7 +33,7 @@ Note bodies are Yjs CRDTs. Metadata uses last-writer-wins per field with hybrid 
 
 ## Security
 
-- Per-note encryption (Argon2id + XChaCha20-Poly1305), keys in OS keychain.
+- Per-note encryption (Argon2id + XChaCha20-Poly1305), key held in memory only while unlocked.
 - Optional library encryption at rest (SQLCipher).
 - CSP locked down, no remote code, no eval.
 - Sanitized HTML on paste/import.

@@ -2,7 +2,8 @@
 //!
 //! - **Key derivation**: Argon2id (passphrase → 32-byte key).
 //! - **Encryption**: XChaCha20-Poly1305 AEAD (24-byte nonce, 16-byte tag).
-//! - **Key storage**: OS keychain (macOS Keychain / Windows Credential Manager).
+//! - **Key storage**: none. The key is derived from the passphrase on unlock and
+//!   kept in memory only, zeroized on drop.
 //!
 //! Notes are encrypted individually with the session key; the plaintext body is
 //! never written to disk when a note is marked encrypted.
@@ -11,14 +12,11 @@ use argon2::{Argon2, PasswordHasher};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
-use keyring::Entry;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use zeroize::Zeroize;
 
-const KEYCHAIN_SERVICE: &str = "com.nexasecureai.jotly";
-const MASTER_KEY_KEY: &str = "jotly_master_key";
 const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 24;
 const KEY_LEN: usize = 32;
@@ -34,8 +32,6 @@ pub struct EncryptedPayload {
 
 #[derive(Debug, Error)]
 pub enum CryptoError {
-    #[error("keychain error: {0}")]
-    Keychain(String),
     #[error("derivation error: {0}")]
     Derivation(String),
     #[error("encoding error: {0}")]
@@ -175,42 +171,6 @@ pub fn verify_password(password: &str, phc: &str) -> bool {
     }
 }
 
-/// OS keychain wrapper for the master key.
-pub struct Keychain;
-
-impl Keychain {
-    fn entry() -> Result<Entry, CryptoError> {
-        Entry::new(KEYCHAIN_SERVICE, MASTER_KEY_KEY)
-            .map_err(|e| CryptoError::Keychain(e.to_string()))
-    }
-    pub fn store_master_key(key: &[u8]) -> Result<(), CryptoError> {
-        let e = Self::entry()?;
-        let encoded = STANDARD.encode(key);
-        e.set_password(&encoded)
-            .map_err(|e| CryptoError::Keychain(e.to_string()))
-    }
-    pub fn load_master_key() -> Result<Option<Vec<u8>>, CryptoError> {
-        let e = Self::entry()?;
-        match e.get_password() {
-            Ok(pw) => Ok(Some(
-                STANDARD
-                    .decode(pw)
-                    .map_err(|e| CryptoError::Encoding(e.to_string()))?,
-            )),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(CryptoError::Keychain(e.to_string())),
-        }
-    }
-    pub fn delete_master_key() -> Result<(), CryptoError> {
-        let e = Self::entry()?;
-        match e.delete_password() {
-            Ok(()) => Ok(()),
-            Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(CryptoError::Keychain(e.to_string())),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,6 +181,16 @@ mod tests {
         let payload = encrypt_note(key.as_bytes(), "hello secret world").unwrap();
         let back = decrypt_note(key.as_bytes(), &payload).unwrap();
         assert_eq!(back, "hello secret world");
+    }
+
+    /// Encrypted by v0.41.0. Notes saved by older versions must keep opening.
+    #[test]
+    fn opens_note_encrypted_by_v0_41_0() {
+        let saved = br#"{"nonce":"eDqIfkJIocbcj0vEYfiaSDWdoamn/Ta4","ciphertext":"bJZoHkzAfbEJIZQd0y3EhxC5KerhDdgb/jQOrzEY2uuYdaY+ZVWuYYgL99enjg==","algorithm":"XChaCha20-Poly1305","version":1}"#;
+        let key = derive_master_key("correct horse battery staple", &[7u8; 16]).unwrap();
+        let payload = payload_from_bytes(saved).unwrap();
+        let body = decrypt_note(key.as_bytes(), &payload).unwrap();
+        assert_eq!(body, "Written by NexaJot 0.41.0 \u{1f512}");
     }
 
     #[test]
