@@ -886,13 +886,13 @@ function useApp() {
   }
 
   /** Run a full query (search syntax) and show results in the note list. */
-  async function runSearch(query: string) {
+  async function runSearch(query: string, notebookId?: string) {
     const q = query.trim();
     if (!q) {
       setFilter({ kind: 'all' });
       return;
     }
-    const res = await searchWithFilters({ text: q });
+    const res = await searchWithFilters({ text: q, notebook_id: notebookId });
     setFilter({ kind: 'search', query: q, ids: res.hits.map((h) => h.id) });
     setListQuery('');
     setView('notes');

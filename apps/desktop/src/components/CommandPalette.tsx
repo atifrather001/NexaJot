@@ -1,5 +1,7 @@
-import { createSignal, onMount, Show, For } from 'solid-js';
+import { createMemo, createSignal, onMount, Show, For } from 'solid-js';
 import { useApp } from '../stores/app';
+import { suggestTags } from '../lib/tagSearch';
+import { IconTag } from './Icons';
 
 interface Hit {
   id: string;
@@ -39,6 +41,14 @@ export function CommandPalette({ app }: { app: ReturnType<typeof useApp> }) {
     }, 100);
   }
 
+  const tagSuggestions = createMemo(() => suggestTags(query(), app.tags(), 6));
+  function chooseTag(id: string) {
+    setOpen(false);
+    setQuery('');
+    setHits([]);
+    app.openFilter({ kind: 'tag', id });
+  }
+
   function choose(id: string) {
     setOpen(false);
     setQuery('');
@@ -74,18 +84,27 @@ export function CommandPalette({ app }: { app: ReturnType<typeof useApp> }) {
         <div class="glass-panel w-full max-w-lg p-6" style={{ margin: '20vh auto 0' }} onClick={(e) => e.stopPropagation()}>
           <input
             class="input mb-3"
-            placeholder="Search notes, notebooks, tags, commands…"
+            placeholder="Search notes, #tags, commands…"
             value={query()}
             onInput={(e) => onChange(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
+                const tag = tagSuggestions()[0];
                 const h = hits()[0];
-                if (h) choose(h.id);
+                if (tag) chooseTag(tag.id);
+                else if (h) choose(h.id);
                 else if (matchingCommands()[0]) runCommand(matchingCommands()[0]);
               }
             }}
             ref={(el) => setTimeout(() => el.focus(), 0)}
           />
+          <For each={tagSuggestions()}>
+            {(t) => (
+              <button class="menu-item" onClick={() => chooseTag(t.id)}>
+                <IconTag /> {t.name} <span class="text-fg-muted">{app.countForTag(t.id)}</span>
+              </button>
+            )}
+          </For>
           <ul class="list-none divide-y divide-border">
             <For each={hits()}>
               {(h) => (
@@ -105,7 +124,7 @@ export function CommandPalette({ app }: { app: ReturnType<typeof useApp> }) {
               )}
             </For>
           </Show>
-          <Show when={query().trim() && hits().length === 0 && matchingCommands().length === 0}>
+          <Show when={query().trim() && hits().length === 0 && tagSuggestions().length === 0 && matchingCommands().length === 0}>
             <div class="text-sm text-fg-muted p-2">No matches.</div>
           </Show>
           <div class="text-caption text-fg-muted mt-3">⌘K / Ctrl+K to toggle · Esc to close</div>

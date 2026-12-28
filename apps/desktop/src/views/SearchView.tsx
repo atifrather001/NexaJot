@@ -1,5 +1,7 @@
-import { createSignal, For, Show, onMount } from 'solid-js';
+import { createMemo, createSignal, For, Show, onMount } from 'solid-js';
 import { useApp } from '../stores/app';
+import { suggestTags } from '../lib/tagSearch';
+import { IconTag } from '../components/Icons';
 
 interface Hit {
   id: string;
@@ -13,6 +15,8 @@ export function SearchView({ app }: { app: ReturnType<typeof useApp> }) {
   const [notebook, setNotebook] = createSignal<string | undefined>(undefined);
   const [searched, setSearched] = createSignal(false);
   const [saveName, setSaveName] = createSignal('');
+
+  const tagSuggestions = createMemo(() => suggestTags(text(), app.tags()));
 
   onMount(() => {
     app.loadSavedSearches();
@@ -53,14 +57,14 @@ export function SearchView({ app }: { app: ReturnType<typeof useApp> }) {
       <header class="mb-4">
         <h1 class="text-h1 font-700 mb-1">Search</h1>
         <div class="text-sm text-fg-muted">
-          Query syntax: <code>notebook:Work tag:x -tag:y intitle:foo updated:-7d has:pdf "phrase" -negation prefix*</code>
+          Type <code>#</code> and the start of a tag to find tagged notes. Query syntax: <code>#tag -tag:y notebook:Work intitle:foo updated:-7d has:pdf "phrase" -negation prefix*</code>
         </div>
       </header>
 
       <div class="flex gap-2 mb-3">
         <input
           class="input flex-1"
-          placeholder="Search notes…"
+          placeholder="Search notes or #tags…"
           value={text()}
           onInput={(e) => onInput(e.currentTarget.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') runSearch(); }}
@@ -82,9 +86,22 @@ export function SearchView({ app }: { app: ReturnType<typeof useApp> }) {
         </select>
         <button class="btn btn-primary" onClick={() => runSearch()}>Search</button>
         <Show when={searched() && hits().length > 0}>
-          <button class="btn btn-ghost" onClick={() => app.runSearch(text())}>Open in note list</button>
+          <button class="btn btn-ghost" onClick={() => app.runSearch(text(), notebook())}>Open in note list</button>
         </Show>
       </div>
+
+      {/* Tags matching the #tag being typed */}
+      <Show when={tagSuggestions().length > 0}>
+        <div class="flex flex-wrap items-center gap-2 mb-3" aria-label="Matching tags">
+          <For each={tagSuggestions()}>
+            {(t) => (
+              <button class="btn btn-sm btn-ghost" title={`Show all notes tagged ${t.name}`} onClick={() => app.openFilter({ kind: 'tag', id: t.id })}>
+                <IconTag /> {t.name} <span class="text-fg-muted">{app.countForTag(t.id)}</span>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
 
       {/* Saved searches */}
       <div class="flex flex-wrap items-center gap-2 mb-4">

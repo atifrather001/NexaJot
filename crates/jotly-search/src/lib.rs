@@ -1,15 +1,17 @@
 //! Full-text search over notes using SQLite FTS5.
 //!
-//! Query syntax: notebook:, tag:, -tag:, intitle:, created:/updated: (absolute and
+//! Query syntax: #tag (also half-typed, `#deepse`), notebook:, tag:, -tag:, intitle:, created:/updated: (absolute and
 //! relative like updated:-7d), todo:true|false, has:attachment|image|pdf|audio|task,
 //! source:web, quoted phrases, OR, - negation, prefix *.
 //!
-//! Ranking: BM25 with title/tag boosts and recency boost.
+//! Words, phrases and prefix* are alternatives (any of them matches); every
+//! other part of the query narrows the results.
 
+use rusqlite::{params_from_iter, types::Value, Connection};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use jotly_core::Note;
+use jotly_core::{EntityId, Note};
 
 /// Result of a search query.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -24,6 +26,8 @@ pub struct SearchResult {
 pub struct ParsedQuery {
     pub free_text: Vec<String>,
     pub notebook: Option<String>,
+    /// `#name` terms: the start of a tag, or a `#name` written in the note.
+    pub hashtags: Vec<String>,
     pub include_tags: Vec<String>,
     pub exclude_tags: Vec<String>,
     pub intitle: Vec<String>,
@@ -93,7 +97,19 @@ pub fn parse(query: &str) -> Result<ParsedQuery, SearchError> {
             continue;
         }
 
-        if t.starts_with('-') && t.len() > 1 {
+        if let Some(name) = t.strip_prefix('#') {
+            // A lone `#` (still typing) adds nothing.
+            let name = name.trim_end_matches('*');
+            if !name.is_empty() {
+                pq.hashtags.push(name.to_string());
+            }
+            i += 1;
+        } else if let Some(name) = t.strip_prefix("-#") {
+            if !name.is_empty() {
+                pq.exclude_tags.push(name.to_string());
+            }
+            i += 1;
+        } else if t.starts_with('-') && t.len() > 1 {
             pq.negations.push(t[1..].to_string());
             i += 1;
         } else if t.starts_with('"') {
@@ -125,15 +141,20 @@ fn is_known_key(k: &str) -> bool {
 }
 
 fn apply_filter(pq: &mut ParsedQuery, key: &str, val: &str) {
+    // Quotes allow spaces: notebook:"My notes".
+    let val = val.trim_matches('"');
+    if val.is_empty() {
+        return; // still being typed
+    }
     match key {
         "notebook" => pq.notebook = Some(val.to_string()),
-        "tag" => pq.include_tags.push(val.to_string()),
-        "-tag" => pq.exclude_tags.push(val.to_string()),
-        "intitle" => {
-            pq.intitle.push(val.to_string());
-            // also add as a phrase to the FTS body for matching
-            pq.free_text.push(val.to_string());
-        }
+        "tag" => pq
+            .include_tags
+            .push(val.trim_start_matches('#').to_string()),
+        "-tag" => pq
+            .exclude_tags
+            .push(val.trim_start_matches('#').to_string()),
+        "intitle" => pq.intitle.push(val.to_string()),
         "created" => match parse_relative_or_absolute(val) {
             Some(v) => {
                 if v.0 == ">" {
@@ -168,40 +189,209 @@ fn apply_filter(pq: &mut ParsedQuery, key: &str, val: &str) {
     }
 }
 
-/// Convert a parsed query into an FTS5 MATCH string and optional SQL filters.
-pub fn to_fts(pq: &ParsedQuery) -> (String, Vec<String>) {
-    let mut parts = Vec::new();
-    let mut filters = Vec::new();
+/// Quote text as an FTS5 string, so punctuation in it is not query syntax.
+fn fts_quote(text: &str) -> String {
+    format!("\"{}\"", text.replace('"', "\"\""))
+}
 
-    if !pq.free_text.is_empty() {
-        parts.push(format!("({})", pq.free_text.join(" OR ")));
+/// The FTS5 MATCH string for the words, phrases and prefixes of a query.
+fn text_match(pq: &ParsedQuery) -> Option<String> {
+    let words = pq.free_text.iter().chain(&pq.phrases);
+    let parts: Vec<String> = words
+        .map(|w| fts_quote(w))
+        .chain(pq.prefix_terms.iter().map(|p| format!("{}*", fts_quote(p))))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(" OR "))
+}
+
+/// Escape `%`, `_` and `\` for `LIKE … ESCAPE '\'`.
+fn like_escape(text: &str) -> String {
+    text.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+/// Limits chosen outside the query text (the notebook menu, tag ids).
+#[derive(Debug, Clone, Default)]
+pub struct Scope {
+    pub notebook_id: Option<EntityId>,
+    pub tag_ids: Vec<EntityId>,
+}
+
+/// A note found by [`search`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    pub id: EntityId,
+    pub title: String,
+}
+
+/// SQL conditions on `notes n`, all of which must hold, with their values.
+#[derive(Default)]
+struct Conditions {
+    sql: Vec<String>,
+    values: Vec<Value>,
+}
+
+impl Conditions {
+    fn add(&mut self, sql: &str, values: impl IntoIterator<Item = Value>) {
+        self.sql.push(format!("({sql})"));
+        self.values.extend(values);
     }
-    for phrase in &pq.phrases {
-        parts.push(format!("\"{}\"", phrase));
+    fn text(&mut self, sql: &str, value: String) {
+        self.add(sql, [Value::Text(value)]);
     }
-    for prefix in &pq.prefix_terms {
-        parts.push(format!("{}*", prefix));
+}
+
+const NOTES_MATCHING: &str = "(SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)";
+/// Notes with a tag starting with ?, or with a nested part (`ai/deepseek`) that does.
+const NOTES_WITH_TAG_LIKE: &str =
+    "(SELECT nt.note_id FROM note_tags nt JOIN tags t ON t.id = nt.tag_id
+    WHERE t.deleted_at IS NULL AND (t.name LIKE ? ESCAPE '\\' OR t.name LIKE ? ESCAPE '\\'))";
+
+fn conditions(pq: &ParsedQuery, scope: &Scope) -> Conditions {
+    let mut c = Conditions::default();
+    if let Some(m) = text_match(pq) {
+        c.text(&format!("n.rowid IN {NOTES_MATCHING}"), m);
     }
-    for tag in &pq.include_tags {
-        parts.push(format!("tag:{}", tag));
+    for word in &pq.negations {
+        c.text(&format!("n.rowid NOT IN {NOTES_MATCHING}"), fts_quote(word));
     }
-    for nt in &pq.negations {
-        parts.push(format!("-{}", nt));
+    for word in &pq.intitle {
+        c.text(
+            &format!("n.rowid IN {NOTES_MATCHING}"),
+            format!("title : {}", fts_quote(word)),
+        );
     }
 
-    if let Some(nb) = &pq.notebook {
-        filters.push(format!("notebook = '{}'", nb.escape_sql()));
-    }
-    for t in &pq.include_tags {
-        filters.push(format!("tag IN ('{}')", t.escape_sql()));
-    }
-
-    let fts = if parts.is_empty() {
-        "*".to_string()
-    } else {
-        parts.join(" OR ")
+    let tag_patterns = |name: &str| {
+        let name = like_escape(name);
+        [format!("{name}%"), format!("%/{name}%")].map(Value::Text)
     };
-    (fts, filters)
+    for name in &pq.include_tags {
+        c.add(
+            &format!("n.id IN {NOTES_WITH_TAG_LIKE}"),
+            tag_patterns(name),
+        );
+    }
+    for name in &pq.hashtags {
+        // Hashtags further down a note are not tags by default, so look for
+        // them in the text as well.
+        let [a, b] = tag_patterns(name);
+        let written = Value::Text(format!("% #{}%", like_escape(name)));
+        c.add(
+            &format!(
+                "n.id IN {NOTES_WITH_TAG_LIKE}
+                 OR ' ' || n.title || ' ' || replace(n.body_text, char(10), ' ') LIKE ? ESCAPE '\\'"
+            ),
+            [a, b, written],
+        );
+    }
+    for name in &pq.exclude_tags {
+        c.text(
+            "n.id NOT IN (SELECT nt.note_id FROM note_tags nt JOIN tags t ON t.id = nt.tag_id
+             WHERE t.deleted_at IS NULL AND t.name = ? COLLATE NOCASE)",
+            name.clone(),
+        );
+    }
+
+    if let Some(name) = &pq.notebook {
+        c.text(
+            "n.notebook_id IN (SELECT id FROM notebooks WHERE name = ? COLLATE NOCASE)",
+            name.clone(),
+        );
+    }
+    if let Some(id) = scope.notebook_id {
+        c.add("n.notebook_id = ?", [Value::Blob(id.as_bytes().to_vec())]);
+    }
+    for id in &scope.tag_ids {
+        c.add(
+            "n.id IN (SELECT note_id FROM note_tags WHERE tag_id = ?)",
+            [Value::Blob(id.as_bytes().to_vec())],
+        );
+    }
+
+    for (sql, date) in [
+        ("n.created > ?", &pq.created_after),
+        ("n.created < ?", &pq.created_before),
+        ("n.updated > ?", &pq.updated_after),
+        ("n.updated < ?", &pq.updated_before),
+    ] {
+        if let Some(date) = date.as_deref().and_then(resolve_date) {
+            c.text(sql, date);
+        }
+    }
+
+    for (wanted, mime) in [
+        (pq.has_attachment, "%"),
+        (pq.has_image, "image/%"),
+        (pq.has_pdf, "application/pdf"),
+        (pq.has_audio, "audio/%"),
+    ] {
+        if wanted == Some(true) {
+            c.text(
+                "n.id IN (SELECT note_id FROM attachments WHERE mime LIKE ?)",
+                mime.to_string(),
+            );
+        }
+    }
+    if pq.has_task == Some(true) {
+        c.add(
+            "n.id IN (SELECT note_id FROM tasks WHERE deleted_at IS NULL)",
+            [],
+        );
+    }
+    if pq.source_web == Some(true) {
+        c.add("n.source_url IS NOT NULL", []);
+    }
+    c
+}
+
+/// Turn `-7d` (also w, m, y) into a timestamp; other dates are kept as typed.
+fn resolve_date(date: &str) -> Option<String> {
+    let Some(ago) = date.strip_prefix('-') else {
+        return Some(date.to_string());
+    };
+    let unit = ago.chars().last()?;
+    let count: i64 = ago[..ago.len() - unit.len_utf8()].parse().ok()?;
+    let days = match unit {
+        'd' => 1,
+        'w' => 7,
+        'm' => 30,
+        'y' => 365,
+        _ => return None,
+    };
+    let span = chrono::Duration::try_days(count.checked_mul(days)?)?;
+    Some(chrono::Utc::now().checked_sub_signed(span)?.to_rfc3339())
+}
+
+/// Find notes for a parsed query, most recently updated first. Trashed notes
+/// are left out. A query that asks for nothing finds nothing.
+pub fn search(
+    conn: &Connection,
+    pq: &ParsedQuery,
+    scope: &Scope,
+    limit: usize,
+) -> Result<Vec<Hit>, SearchError> {
+    let c = conditions(pq, scope);
+    if c.sql.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sql = format!(
+        "SELECT n.id, n.title FROM notes n WHERE n.deleted_at IS NULL AND {}
+         ORDER BY n.updated DESC LIMIT {limit}",
+        c.sql.join(" AND ")
+    );
+    let query_error = |e: rusqlite::Error| SearchError::Query(e.to_string());
+    let mut stmt = conn.prepare(&sql).map_err(query_error)?;
+    let rows = stmt
+        .query_map(params_from_iter(c.values), |row| {
+            Ok(Hit {
+                id: row.get(0)?,
+                title: row.get(1)?,
+            })
+        })
+        .map_err(query_error)?;
+    rows.collect::<Result<_, _>>().map_err(query_error)
 }
 
 fn tokenize(query: &str) -> Vec<String> {
@@ -253,20 +443,6 @@ fn parse_relative_or_absolute(val: &str) -> Option<(String, String)> {
     }
 }
 
-trait SqlEscape {
-    fn escape_sql(&self) -> String;
-}
-impl SqlEscape for str {
-    fn escape_sql(&self) -> String {
-        self.replace('\'', "''")
-    }
-}
-impl SqlEscape for String {
-    fn escape_sql(&self) -> String {
-        self.replace('\'', "''")
-    }
-}
-
 /// Rank results using BM25 with title/tag boosts and recency boost.
 /// This is the ranking formula applied to FTS5 results.
 pub fn rank(results: Vec<Note>, _query: &str) -> Vec<SearchResult> {
@@ -291,30 +467,6 @@ pub fn rank(results: Vec<Note>, _query: &str) -> Vec<SearchResult> {
             }
         })
         .collect()
-}
-
-/// Build an FTS5 MATCH query string from a raw user query (escapes special chars).
-pub fn build_fts_match(query: &str) -> Result<String, SearchError> {
-    let pq = parse(query)?;
-    let (fts, _filters) = to_fts(&pq);
-    Ok(fts)
-}
-
-/// Build SQL WHERE filters from a parsed query (for non-FTS criteria like
-/// notebook, tags, dates, todo, has: filters).
-pub fn build_sql_filters(pq: &ParsedQuery) -> Vec<String> {
-    let mut filters = Vec::new();
-    if let Some(nb) = &pq.notebook {
-        filters.push(format!("n.notebook_id = '{}'", nb.escape_sql()));
-    }
-    // Date filters
-    if let Some(after) = &pq.updated_after {
-        filters.push(format!("n.updated > '{}'", after.escape_sql()));
-    }
-    if let Some(before) = &pq.updated_before {
-        filters.push(format!("n.updated < '{}'", before.escape_sql()));
-    }
-    filters
 }
 
 #[cfg(test)]
@@ -348,16 +500,6 @@ mod tests {
         assert_eq!(q.phrases, vec!["exact phrase".to_string()]);
         assert_eq!(q.prefix_terms, vec!["prefix".to_string()]);
         assert_eq!(q.negations, vec!["negated".to_string()]);
-    }
-
-    #[test]
-    fn to_fts_basic() {
-        let q = ParsedQuery {
-            free_text: vec!["hello".to_string(), "world".to_string()],
-            ..Default::default()
-        };
-        let (fts, _filters) = to_fts(&q);
-        assert!(fts.contains("hello") && fts.contains("world"));
     }
 
     #[test]

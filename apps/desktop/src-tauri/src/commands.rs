@@ -576,90 +576,30 @@ pub fn set_note_tags(
     repo.set_for_note(uuid, &tag_ids).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-pub fn search_notes(state: State<'_, AppState>, query: String) -> Result<Vec<SearchHit>, String> {
-    use jotly_search::{build_sql_filters, parse, to_fts};
-    use jotly_store::NoteRepo;
+/// Most notes a search returns.
+const SEARCH_LIMIT: usize = 500;
 
-    let conn = open_db(&state)?;
-    let _repo = NoteRepo::new(&conn);
-
-    let pq = parse(&query).map_err(|e| e.to_string())?;
-    let (fts_match, _fts_filters) = to_fts(&pq);
-    let sql_filters = build_sql_filters(&pq);
-
-    // Build the full query: FTS5 MATCH + SQL filters + ordering by updated DESC
-    let mut sql = String::from(
-        "SELECT n.id,n.notebook_id,n.title,n.body_ydoc,n.body_text,n.created,n.updated,n.pinned,n.encrypted,n.source_url,n.location,n.deleted_at
-         FROM notes n JOIN notes_fts f ON f.rowid = n.rowid
-         WHERE notes_fts MATCH ?1 AND n.deleted_at IS NULL"
-    );
-    for f in &sql_filters {
-        sql.push_str(&format!(" AND {}", f));
-    }
-    sql.push_str(" ORDER BY n.updated DESC LIMIT 50");
-
-    let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
-    let mut results = Vec::new();
-    let rows = stmt
-        .query_map(rusqlite::params![fts_match], |row| {
-            let id_bytes: Vec<u8> = row
-                .get(0)
-                .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
-            let id = EntityId::from_slice(&id_bytes)
-                .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?
-                .to_string();
-            let notebook_id = row
-                .get::<_, Option<Vec<u8>>>(1)
-                .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?
-                .map(|b| {
-                    EntityId::from_slice(&b)
-                        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))
-                        .map(|u| u.to_string())
-                })
-                .transpose()?;
-            Ok(NoteDto {
-                id,
-                notebook_id,
-                title: row
-                    .get(2)
-                    .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?,
-                body_text: row
-                    .get(4)
-                    .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?,
-                updated: row
-                    .get::<_, String>(6)
-                    .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?,
-                pinned: row
-                    .get::<_, i32>(7)
-                    .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?
-                    != 0,
-                deleted_at: row
-                    .get::<_, Option<String>>(11)
-                    .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?,
-                encrypted: row
-                    .get::<_, i32>(8)
-                    .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?
-                    != 0,
-                created: row
-                    .get::<_, String>(5)
-                    .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?,
-                body_html: None,
-            })
-        })
-        .map_err(|e| e.to_string())?;
-    for row in rows {
-        results.push(row.map_err(|e| e.to_string())?);
-    }
-
-    Ok(results
+fn run_search(
+    state: &State<'_, AppState>,
+    query: &str,
+    scope: &jotly_search::Scope,
+) -> Result<Vec<SearchHit>, String> {
+    let pq = jotly_search::parse(query).map_err(|e| e.to_string())?;
+    let conn = open_db(state)?;
+    let hits = jotly_search::search(&conn, &pq, scope, SEARCH_LIMIT).map_err(|e| e.to_string())?;
+    Ok(hits
         .into_iter()
-        .map(|n| SearchHit {
-            id: n.id,
-            title: n.title,
+        .map(|h| SearchHit {
+            id: h.id.to_string(),
+            title: h.title,
             score: 1.0,
         })
         .collect())
+}
+
+#[tauri::command]
+pub fn search_notes(state: State<'_, AppState>, query: String) -> Result<Vec<SearchHit>, String> {
+    run_search(&state, &query, &jotly_search::Scope::default())
 }
 
 // ── Rich-text body helpers ────────────────────────────────────────────────
@@ -1149,32 +1089,17 @@ pub fn search_with_filters(
     state: State<'_, AppState>,
     filters: SearchFilters,
 ) -> Result<SearchResponse, String> {
-    use jotly_search::{build_sql_filters, parse, to_fts};
-    use jotly_store::NoteRepo;
-
-    let mut text = filters.text.unwrap_or_default();
-    if let Some(nb) = &filters.notebook_id {
-        text.push_str(&format!(" notebook:{}", nb));
-    }
-    for tag in filters.tag_ids.unwrap_or_default() {
-        text.push_str(&format!(" tag:{}", tag));
-    }
-
-    let conn = open_db(&state)?;
-    let repo = NoteRepo::new(&conn);
-    let pq = parse(&text).map_err(|e| e.to_string())?;
-    let (fts_match, _) = to_fts(&pq);
-    let _sql_filters = build_sql_filters(&pq);
-
-    let results = repo.search(&fts_match, 50).map_err(|e| e.to_string())?;
-    let hits: Vec<SearchHit> = results
-        .into_iter()
-        .map(|n| SearchHit {
-            id: n.id.to_string(),
-            title: n.title,
-            score: 1.0,
-        })
-        .collect();
+    let text = filters.text.unwrap_or_default();
+    let scope = jotly_search::Scope {
+        notebook_id: filters.notebook_id.as_deref().map(parse_id).transpose()?,
+        tag_ids: filters
+            .tag_ids
+            .unwrap_or_default()
+            .iter()
+            .map(|id| parse_id(id))
+            .collect::<Result<_, _>>()?,
+    };
+    let hits = run_search(&state, &text, &scope)?;
     let total = hits.len() as i32;
     Ok(SearchResponse {
         hits,

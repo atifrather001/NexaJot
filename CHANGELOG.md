@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.41.0] — 2026-12-28 — Search by #tag
+
+### Added
+- Type `#deepseek` in **Search** or Ctrl/Cmd+K to find the notes with that tag.
+  Half a tag is enough: `#deepse` lists the matching tags and their notes as you
+  type, and a lone `#` lists your tags. It also finds a `#deepseek` written
+  further down in a note.
+- Search returns up to 500 notes instead of 50.
+
+### Fixed
+- `tag:`, `-tag:`, `notebook:`, `intitle:`, `updated:`, `created:`, `has:` and
+  `-word` in Search gave no results or were ignored. They now narrow the results.
+- The notebook menu on the Search page was ignored.
+- Punctuation in a search, such as `what's` or `v1.2`, gave no results.
+
 ## [0.40.0] — 2026-12-25 — Check for Updates
 
 ### Added
