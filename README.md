@@ -4,7 +4,14 @@
 
 ![NexaJot](docs/screens/app.png)
 
-A free, open source note-taking app for macOS and Windows. Offline-first and privacy-focused: your notes stay on your computer.
+NexaJot is a free, open source note-taking app for Mac and Windows that works offline and keeps your notes on your own
+computer. If you're moving from Evernote, it imports your ENEX files.
+
+- **Organize:** notebooks, tags, links between notes, version history and full-text search
+- **Write:** Markdown, 20 templates, tasks with reminders, attachments, sketches and audio
+- **Save from the web:** a clipper for Chrome, Edge, Brave, Firefox and Safari
+- **Share:** one notebook open on several computers through OneDrive, iCloud, Google Drive or Dropbox
+- **Leave any time:** export to Markdown, HTML, PDF, JSON or ENEX
 
 Built with **Tauri 2.x**, **Rust**, **SolidJS**, **SQLite**, and **ProseMirror**. No Electron, no Chromium.
 
