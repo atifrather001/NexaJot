@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.42.1] — 2026-12-29 — New app icon
+
+### Changed
+- New app icon: a green notebook with a leaf quill and the NexaJot name. It shows in
+  the taskbar, the Dock, the installer and inside the app. Nothing else has changed.
+
 ## [0.42.0] — 2026-12-28 — Security notice cleanup
 
 ### Security
