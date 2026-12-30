@@ -72,3 +72,7 @@ export const IconChevron = (p: P) => svg(<path d="M6 9l6 6 6-6" />, p);
 export const IconSave = (p: P) => svg(<><path d="M5 3h11l3 3v15H5z" /><path d="M8 3v5h7M8 21v-7h8v7" /></>, p);
 export const IconSparkle = (p: P) => svg(<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />, p);
 export const IconMessage = (p: P) => svg(<path d="M4 5h16v11H9l-5 4z" />, p);
+export const IconContact = (p: P) => svg(<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2" /><path d="M6 16c.6-1.6 1.7-2 3-2s2.4.4 3 2M15 10h3M15 14h3" /></>, p);
+export const IconBulb = (p: P) => svg(<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.3 1 2.2h5.2c0-.9.4-1.7 1-2.200A6 6 0 0012 3z" />, p);
+export const IconProcess = (p: P) => svg(<><rect x="3" y="4" width="7" height="6" rx="1" /><rect x="14" y="14" width="7" height="6" rx="1" /><path d="M10 7h7.5v7M15.5 12l2 2 2-2" /></>, p);
+export const IconKey = (p: P) => svg(<><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M16 7l3 3" /></>, p);

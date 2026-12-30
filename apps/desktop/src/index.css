@@ -327,6 +327,13 @@ kbd {
 .icon-btn:disabled { opacity: .4; cursor: default; }
 .icon-btn.blocked { opacity: .4; }
 .new-note-row { display: flex; gap: 6px; }
+.saves-in {
+  display: flex; align-items: center; gap: 5px; margin: 0 12px 8px; padding: 2px 6px; min-width: 0;
+  font-size: var(--fs-caption); color: var(--fg-muted); white-space: nowrap; border-radius: var(--radius-small);
+}
+.saves-in:hover { background: var(--surface-2); color: var(--fg); }
+.saves-in svg { flex: none; }
+.saves-in .name { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .new-note-btn { flex: 1; min-width: 0; height: 38px; border-radius: 19px; font-size: 14px; }
 .new-note-tpl {
   flex: 1; min-width: 0; height: 38px; padding: 0 10px; border-radius: 19px; justify-content: center; gap: 6px;

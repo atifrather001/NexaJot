@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.44.0] — 2026-12-30 — New notes stay in your notebook, template categories
+
+### Added
+- **Contacts**, **Ideas**, **Processes** and **API keys** in the sidebar, next to
+  To-do. A note made from a template goes to that template's category. Other
+  templates, your own included, get a category once they have a note.
+- The sidebar shows which notebook new notes go to.
+
+### Fixed
+- New notes, and notes made from templates, are saved in the notebook you opened
+  last, also when you are in Notes, Home, To-do or a category, and after a
+  restart. Before, they ended up in no notebook, so they didn't sync. If you
+  haven't opened a notebook yet, they go to your shared notebook.
+- Markdown files dropped on the note list go to that notebook too.
+
 ## [0.43.0] — 2026-12-30 — Passphrase on every decrypt, copy a secret key
 
 ### Added

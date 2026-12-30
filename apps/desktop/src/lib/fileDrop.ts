@@ -39,8 +39,7 @@ export function installFileDrop(app: App): () => void {
     clear();
     if (!over) return;
     e.preventDefault();
-    const f = app.filter();
-    const notebookId = over !== DROP_LIST ? over : f.kind === 'notebook' ? f.id : null;
+    const notebookId = over !== DROP_LIST ? over : app.openNotebookId() ?? null;
     // The file list is only readable during the event, so take it now.
     void importFiles(app, filesFrom(e.dataTransfer), notebookId);
   };

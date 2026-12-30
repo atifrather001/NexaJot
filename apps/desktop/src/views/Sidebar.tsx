@@ -2,9 +2,11 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { App, View } from '../stores/app';
 import { isTauri } from '../lib/api';
 import {
-  IconBook, IconChevron, IconCloud, IconEdit, IconHome, IconListCheck, IconMoon, IconNote, IconPlus, IconSearch,
+  IconBook, IconBulb, IconChevron, IconCloud, IconContact, IconEdit, IconHome, IconKey, IconListCheck, IconMoon, IconNote, IconPlus, IconProcess, IconSearch,
   IconStar, IconSun, IconTag, IconTasks, IconTrash, IconX,
 } from '../components/Icons';
+
+const CATEGORY_ICONS: Record<string, typeof IconNote> = { contact: IconContact, idea: IconBulb, process: IconProcess, 'api-key': IconKey };
 
 export function Sidebar(props: { app: App }) {
   const app = props.app;
@@ -14,9 +16,10 @@ export function Sidebar(props: { app: App }) {
   const [ssOpen, setSsOpen] = createSignal(true);
 
   const f = () => app.filter();
-  const newLabel = () => ({ todo: 'New To-do', tasks: 'New task', notes: 'New note' })[app.creationContext()];
+  const newLabel = () => ({ todo: 'New To-do', tasks: 'New task', category: `New ${app.currentCategory()?.singular ?? 'note'}`, notes: 'New note' })[app.creationContext()];
   const newTitle = () =>
-    ({ todo: 'New To-do list from the To-do template (Ctrl+N)', tasks: 'Add a task (Ctrl+N)', notes: 'New note (Ctrl+N)' })[app.creationContext()];
+    ({ todo: 'New To-do list from the To-do template (Ctrl+N)', tasks: 'Add a task (Ctrl+N)', category: `${newLabel()} from its template (Ctrl+N)`, notes: 'New note (Ctrl+N)' })[app.creationContext()];
+  const openNotebook = () => app.notebooks().find((n) => n.id === app.openNotebookId());
   const inNotes = () => app.view() === 'notes';
   const navActive = (v: View) => app.view() === v;
   const pinnedCount = createMemo(() => app.notes().filter((n) => n.pinned).length);
@@ -67,6 +70,15 @@ export function Sidebar(props: { app: App }) {
           </button>
         </Show>
       </div>
+      <Show when={app.creationContext() !== 'tasks' && openNotebook()}>
+        {(nb) => (
+          <button class="saves-in" title={`New notes are saved in "${nb().name}". Open another notebook to change this.`} onClick={() => app.openFilter({ kind: 'notebook', id: nb().id })}>
+            New notes go to
+            <Show when={app.sharedInfo(nb().id)} fallback={<IconBook size={13} />}><IconCloud size={13} /></Show>
+            <span class="name">{nb().name}</span>
+          </button>
+        )}
+      </Show>
 
       <nav class="sidebar-scroll">
         <button class="nav-item" classList={{ active: navActive('home') }} onClick={() => app.setView('home')}>
@@ -107,6 +119,40 @@ export function Sidebar(props: { app: App }) {
         <button class="nav-item" classList={{ active: navActive('tasks') }} onClick={() => app.setView('tasks')}>
           <IconTasks /> <span class="label">Tasks</span>
         </button>
+        <For each={app.shownCategories()}>
+          {(c) => {
+            const Icon = CATEGORY_ICONS[c.tag] ?? IconNote;
+            const open = () => app.openFilter({ kind: 'category', tag: c.tag });
+            return (
+              <div
+                class="nav-item"
+                classList={{ active: inNotes() && f().kind === 'category' && (f() as { tag: string }).tag === c.tag }}
+                role="button"
+                tabindex="0"
+                title={`All your ${c.label} notes, from every notebook`}
+                onClick={open}
+                onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && open()}
+              >
+                <Icon /> <span class="label">{c.label}</span>
+                <span class="count">{app.countForCategory(c.tag)}</span>
+                <span class="row-actions">
+                  <button
+                    class="icon-btn"
+                    style={{ width: '22px', height: '22px' }}
+                    title={`New ${c.singular}`}
+                    aria-label={`New ${c.singular}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      app.createInCategory(c.tag).catch((err) => app.fail('Could not create note', err));
+                    }}
+                  >
+                    <IconPlus size={13} />
+                  </button>
+                </span>
+              </div>
+            );
+          }}
+        </For>
         <button class="nav-item" classList={{ active: navActive('search') }} onClick={() => app.setView('search')}>
           <IconSearch /> <span class="label">Search</span> <kbd style={{ 'font-size': '10px' }}>Ctrl K</kbd>
         </button>

@@ -6,6 +6,7 @@ import { escapeHtml, htmlToText } from '../lib/html';
 import { contactMarkdown, contactTitle, isBusinessCardTemplate, toVCard, type CardFields } from '../lib/businessCard';
 import { buildComposeUrl, normalizeLinkHref, type MailProvider } from '../lib/mail';
 import { TODO_TAG, isTodoTemplate, isTodoTitle } from '../lib/todo';
+import { CONTACT_TAG, categoryForTemplate, listCategories, pickOpenNotebook, type Category } from '../lib/categories';
 
 export type View = 'home' | 'notes' | 'tasks' | 'search' | 'trash' | 'settings';
 
@@ -188,6 +189,7 @@ export type NoteFilter =
   | { kind: 'tag'; id: string }
   | { kind: 'pinned' }
   | { kind: 'todo' }
+  | { kind: 'category'; tag: string }
   | { kind: 'search'; query: string; ids: string[] };
 
 export type SortKey = 'updated' | 'created' | 'title';
@@ -249,6 +251,9 @@ function useApp() {
   const [loading, setLoading] = createSignal<boolean>(false);
   const [filter, setFilter] = createSignal<NoteFilter>({ kind: 'all' });
   const [sort, setSort] = createSignal<SortKey>((localStorage.getItem('jotly.sort') as SortKey) || 'updated');
+  const [templates, setTemplates] = createStore<Template[]>([]);
+  const [sharedNotebooks, setSharedNotebooks] = createSignal<SharedNotebook[]>([]);
+  const [lastNotebookId, setLastNotebookId] = createSignal<string | null>(localStorage.getItem('jotly.openNotebook'));
   const [listQuery, setListQuery] = createSignal('');
   const [toasts, setToasts] = createSignal<Toast[]>([]);
   const [dialog, setDialog] = createSignal<DialogRequest | null>(null);
@@ -417,6 +422,37 @@ function useApp() {
   });
   const todoCount = createMemo(() => notes.filter((n) => todoNoteIds().has(n.id)).length);
 
+  // ── Categories: notes made from templates, found by the category's tag ──
+  const categories = createMemo(() => listCategories(templates));
+  const categoryNoteIds = createMemo(() => {
+    const tagName = new Map(tags.map((t) => [t.id, t.name.toLowerCase()]));
+    const live = new Set(notes.map((n) => n.id));
+    const byTag = new Map<string, Set<string>>();
+    for (const p of noteTagPairs()) {
+      const name = tagName.get(p.tag_id);
+      if (!name || !live.has(p.note_id)) continue;
+      if (!byTag.has(name)) byTag.set(name, new Set());
+      byTag.get(name)!.add(p.note_id);
+    }
+    const out = new Map<string, Set<string>>();
+    for (const c of categories()) {
+      const ids = new Set(byTag.get(c.tag));
+      if (c.title) for (const n of notes) if (c.title.test(n.title)) ids.add(n.id);
+      out.set(c.tag, ids);
+    }
+    return out;
+  });
+  const countForCategory = (tag: string) => categoryNoteIds().get(tag)?.size ?? 0;
+  const categoryByTag = (tag: string) => categories().find((c) => c.tag === tag);
+  /** Sidebar: the main categories, and any other that has notes. */
+  const shownCategories = createMemo(() => categories().filter((c) => c.main || countForCategory(c.tag) > 0));
+
+  /** Where new notes are saved, whatever the list shows. */
+  const openNotebookId = createMemo(() => {
+    const f = filter();
+    return pickOpenNotebook(notebooks.map((n) => n.id), f.kind === 'notebook' ? f.id : null, lastNotebookId(), sharedNotebooks().map((s) => s.notebook_id));
+  });
+
   /** Notes for the middle column: filter → quick search → sort (pinned first). */
   const visibleNotes = createMemo(() => {
     const f = filter();
@@ -429,6 +465,9 @@ function useApp() {
     else if (f.kind === 'todo') {
       const ids = todoNoteIds();
       list = list.filter((n) => ids.has(n.id));
+    } else if (f.kind === 'category') {
+      const ids = categoryNoteIds().get(f.tag);
+      list = list.filter((n) => ids?.has(n.id));
     } else if (f.kind === 'search') {
       const ids = new Set(f.ids);
       list = list.filter((n) => ids.has(n.id));
@@ -457,6 +496,7 @@ function useApp() {
     if (f.kind === 'tag') return '#' + (tags.find((t) => t.id === f.id)?.name ?? 'tag');
     if (f.kind === 'pinned') return 'Shortcuts';
     if (f.kind === 'todo') return 'To-do';
+    if (f.kind === 'category') return categoryByTag(f.tag)?.label ?? 'Category';
     if (f.kind === 'search') return `Search: ${f.query}`;
     return 'All notes';
   });
@@ -610,17 +650,29 @@ function useApp() {
     return true;
   }
 
-  async function createNote(title: string, body: string, notebook_id?: string, bodyHtml?: string) {
+  /**
+   * New note, saved in the open notebook unless `notebook_id` says otherwise (null: no notebook).
+   * `tagNames` are its tags, its category first.
+   */
+  async function createNote(title: string, body: string, notebook_id?: string | null, bodyHtml?: string, tagNames: string[] = []) {
     try {
       const f = filter();
-      const nb = notebook_id ?? (f.kind === 'notebook' ? f.id : undefined);
+      const nb = notebook_id === undefined ? openNotebookId() : notebook_id;
+      // In To-do or a category, a plain new note joins it.
+      const section = f.kind === 'todo' ? TODO_TAG : f.kind === 'category' ? f.tag : null;
+      const names = section && view() === 'notes' && !tagNames.length ? [section] : tagNames;
+      const tagIds = f.kind === 'tag' ? [f.id] : [];
+      for (const name of names) {
+        const t = await createTag(name);
+        if (!tagIds.includes(t.id)) tagIds.push(t.id);
+      }
       const note: Note = await invoke('create_note', { title, body, notebookId: nb ?? null, bodyHtml: bodyHtml ?? null });
       setNotes((prev) => [note, ...prev]);
-      if (f.kind === 'tag') {
-        await setNoteTags(note.id, [f.id]);
-      } else if (f.kind === 'todo') {
-        const t = await createTag(TODO_TAG);
-        await setNoteTags(note.id, [t.id]);
+      if (tagIds.length) await setNoteTags(note.id, tagIds);
+      if (section && !names.includes(section)) {
+        // The new note belongs elsewhere: show its own category.
+        const own = names[0];
+        setFilter(own === TODO_TAG ? { kind: 'todo' } : own && categoryByTag(own) ? { kind: 'category', tag: own } : { kind: 'all' });
       } else if (f.kind === 'pinned' && view() === 'notes') {
         await setPinned(note.id, true, true);
       } else if (f.kind === 'search' || f.kind === 'pinned') {
@@ -801,7 +853,7 @@ function useApp() {
     if (!n) return;
     try {
       const c = await getNoteContent(id);
-      const copy = await createNote(`${n.title || 'Untitled'} (copy)`, n.body_text, n.notebook_id, c.html);
+      const copy = await createNote(`${n.title || 'Untitled'} (copy)`, n.body_text, n.notebook_id ?? null, c.html);
       const tagIds = noteTagIds(id);
       if (tagIds.length) await setNoteTags(copy.id, tagIds);
       toast('Note duplicated', 'success');
@@ -987,7 +1039,6 @@ function useApp() {
   }
 
   // ── Templates ──
-  const [templates, setTemplates] = createStore<Template[]>([]);
 
   async function loadTemplates() {
     try {
@@ -1009,12 +1060,8 @@ function useApp() {
     const title = titleMatch ? titleMatch[1].trim() : template.name;
     const bodyMd = rendered.replace(/^#\s+.+\n+/, '');
     const html = markdownToHtml(bodyMd);
-    const note = await createNote(title, htmlToText(html), undefined, html);
-    if (note && isTodoTemplate(template) && filter().kind !== 'todo') {
-      const t = await createTag(TODO_TAG);
-      await setNoteTags(note.id, [...noteTagIds(note.id).filter((x) => x !== t.id), t.id]);
-    }
-    return note;
+    const category = categoryForTemplate(template);
+    return await createNote(title, htmlToText(html), undefined, html, category ? [category.tag] : []);
   }
 
   /** New note from the To-do template, shown in the To-do list. */
@@ -1027,7 +1074,17 @@ function useApp() {
     const tpl = list.find((t) => t.builtin && t.name === 'To-do list') ?? list.find(isTodoTemplate);
     setFilter({ kind: 'todo' });
     if (tpl) return await createNoteFromTemplate(tpl);
-    return await createNote('To-do', '');
+    return await createNote('To-do', '', undefined, undefined, [TODO_TAG]);
+  }
+
+  /** New note in a category, from the category's own template. */
+  async function createInCategory(tag: string) {
+    if (!templates.length) await loadTemplates();
+    const own = templates.filter((t) => categoryForTemplate(t)?.tag === tag);
+    const tpl = own.find((t) => t.builtin) ?? own[0];
+    setFilter({ kind: 'category', tag });
+    if (tpl) return await createNoteFromTemplate(tpl);
+    return await createNote('', '', undefined, undefined, [tag]);
   }
 
   async function deleteTemplate(id: string) {
@@ -1041,12 +1098,14 @@ function useApp() {
   async function createContactByHand() {
     if (!templates.length) await loadTemplates();
     const tpl = templates.find((t) => isBusinessCardTemplate(t));
-    if (!tpl) return createNote('📇 New contact', '');
+    if (!tpl) return createNote('📇 New contact', '', undefined, undefined, [CONTACT_TAG]);
     return createNoteFromTemplate(tpl, { manual: true });
   }
 
   /** Save a scanned business card as a contact note with its tags and photo. */
-  async function saveContactNote(fields: CardFields, tagNames: string[], photoDataUrl: string | null) {
+  async function saveContactNote(fields: CardFields, chosenTags: string[], photoDataUrl: string | null) {
+    // The contact tag puts the note in Contacts, so it is always there.
+    const tagNames = [CONTACT_TAG, ...chosenTags.filter((t) => t.toLowerCase() !== CONTACT_TAG)];
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -1055,16 +1114,7 @@ function useApp() {
       const alt = escapeHtml(`Business card of ${fields.name || fields.company || 'contact'}`);
       html += `<h2>🖼 Card photo</h2><p><img src="${photoDataUrl}" alt="${alt}"></p>`;
     }
-    // Make the tags first: the editor turns the #tags line into tags as soon as
-    // the note opens, and it must find these rather than create them again.
-    const tagIds: string[] = [];
-    for (const name of tagNames) {
-      const t = await createTag(name);
-      if (t && !tagIds.includes(t.id)) tagIds.push(t.id);
-    }
-    const note = await createNote(contactTitle(fields), htmlToText(html), undefined, html);
-    if (note) await setNoteTags(note.id, [...new Set([...noteTagIds(note.id), ...tagIds])]);
-    return note;
+    return await createNote(contactTitle(fields), htmlToText(html), undefined, html, tagNames);
   }
 
   async function saveContactVCard(fields: CardFields, open: boolean) {
@@ -1079,15 +1129,23 @@ function useApp() {
 
   /**
    * What "new" makes in the current left-pane section: a To-do list in To-do,
-   * a task in Tasks, otherwise a note (in the open notebook / tag / Shortcuts).
+   * a task in Tasks, a note from its template in a category, otherwise a note (in the open notebook / tag / Shortcuts).
    */
-  const creationContext = createMemo<'todo' | 'tasks' | 'notes'>(() => {
+  const creationContext = createMemo<'todo' | 'tasks' | 'category' | 'notes'>(() => {
     if (view() === 'tasks') return 'tasks';
     if (view() === 'notes' && filter().kind === 'todo') return 'todo';
+    if (view() === 'notes' && filter().kind === 'category') return 'category';
     return 'notes';
   });
+  /** The category being shown, if any. */
+  const currentCategory = (): Category | undefined => {
+    const f = filter();
+    return creationContext() === 'category' && f.kind === 'category' ? categoryByTag(f.tag) : undefined;
+  };
   function newInContext() {
     const c = creationContext();
+    const f = filter();
+    if (c === 'category' && f.kind === 'category') return createInCategory(f.tag).catch((e) => fail('Could not create note', e));
     if (c === 'todo') return createTodoNote().catch((e) => fail('Could not create To-do list', e));
     if (c === 'tasks') {
       window.dispatchEvent(new CustomEvent('jotly:new-task'));
@@ -1176,7 +1234,6 @@ function useApp() {
     return { imported: ids.length, ids, failed };
   }
   // ── Shared notebooks (live sync through a cloud-synced folder) ──
-  const [sharedNotebooks, setSharedNotebooks] = createSignal<SharedNotebook[]>([]);
   const [remoteChange, setRemoteChange] = createSignal<{ ids: string[]; seq: number }>({ ids: [], seq: 0 });
   const [sharedDialog, setSharedDialog] = createSignal<null | { mode: 'share'; notebookId: string } | { mode: 'open' }>(null);
   async function loadSharedNotebooks() {
@@ -1451,6 +1508,10 @@ function useApp() {
 
   /** Open a notebook / tag / shortcut / all notes in the list. */
   function openFilter(f: NoteFilter) {
+    if (f.kind === 'notebook') {
+      setLastNotebookId(f.id);
+      localStorage.setItem('jotly.openNotebook', f.id);
+    }
     setFilter(f);
     setListQuery('');
     setView('notes');
@@ -1487,6 +1548,11 @@ function useApp() {
     setFilter,
     filterTitle,
     openFilter,
+    openNotebookId,
+    shownCategories,
+    countForCategory,
+    currentCategory,
+    createInCategory,
     openNote,
     sort,
     setSort: setSortKey,
