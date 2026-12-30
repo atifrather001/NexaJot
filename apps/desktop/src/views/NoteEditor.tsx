@@ -353,9 +353,8 @@ function NoteEditorInner(props: { app: App; noteId: string; aiOn: boolean }) {
     }
   }
   async function doDecrypt() {
-    if (!(await app.ensureUnlocked())) return;
     try {
-      await app.decryptNote(id);
+      if (!(await app.decryptNote(id))) return;
       await refetchContent();
       app.toast('Note decrypted', 'success');
     } catch (e) {
@@ -581,6 +580,7 @@ function NoteEditorInner(props: { app: App; noteId: string; aiOn: boolean }) {
                 requestLink={(cur) => app.promptText('Link', { value: cur, placeholder: 'https://example.com', message: 'Leave empty to remove the link.', confirmLabel: 'Apply' }).then((v) => (v === null && cur ? null : v ?? null))}
                 onOpenLink={(href) => void app.openNoteLink(href)}
                 onError={(m) => app.toast(m, 'error')}
+                onCopied={(m) => app.toast(m, 'success')}
                 onNotice={(m) => app.toast(m, 'info')}
                 onAttachFiles={async (files) => {
                   for (const f of files) {

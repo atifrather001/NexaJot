@@ -246,7 +246,7 @@ export async function mockInvoke(cmd: string, a: Record<string, any>): Promise<u
     case 'list_cloud_snapshots': return [];
     case 'restore_cloud_snapshot': throw new Error('Restore needs the desktop app');
     case 'encrypt_note_cmd': { const n = find(a.noteId); n.encrypted = true; return done(null); }
-    case 'decrypt_note_cmd': { const n = find(a.noteId); n.encrypted = false; return done(n.body_text); }
+    case 'decrypt_note_cmd': { if (!a.passphrase || a.passphrase === 'wrong') throw 'Wrong passphrase'; const n = find(a.noteId); n.encrypted = false; return done(n.body_text); }
     // attachments
     case 'list_attachments': return db.attachments.filter((x) => x.note_id === a.noteId);
     case 'add_attachment': {

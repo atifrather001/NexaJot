@@ -95,6 +95,8 @@ report.
 
 - [ ] 10.1 Settings → Security: set a passphrase (6+ characters).
 - [ ] 10.2 ••• → Encrypt note: the body is hidden behind a lock.
+- [ ] 10.2a Decrypt note asks for the passphrase every time, even right after encrypting.
+- [ ] 10.2b API key note: Copy in the Secret key row copies only the key.
 - [ ] 10.3 Lock the library; a wrong passphrase is rejected; the right one unlocks.
 - [ ] 10.4 ••• → Decrypt note restores the text.
 - [ ] 10.5 App lock on start (opt-in) asks for the passphrase at launch.
