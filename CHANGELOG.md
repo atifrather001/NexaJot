@@ -12,6 +12,10 @@
 - Text typed or pasted into the Secret key cell stays exactly as it is. Before,
   auto-formatting could change it, such as `--` into a long dash.
 
+### Security
+- Updated `zbus` and `zvariant`, Linux-only libraries, to versions that fix
+  RUSTSEC-2026-0740 and RUSTSEC-2026-0741. The Mac and Windows apps don't use them.
+
 ## [0.42.1] — 2026-12-29 — New app icon
 
 ### Changed
