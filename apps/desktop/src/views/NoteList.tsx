@@ -12,6 +12,7 @@ export function NoteList(props: { app: App }) {
   const nbName = (id?: string) => (id ? app.notebooks().find((n) => n.id === id)?.name : undefined);
   const isSearch = createMemo(() => app.filter().kind === 'search');
   const isTodo = createMemo(() => app.filter().kind === 'todo');
+  const newLabel = () => `New ${app.currentCategory()?.singular ?? 'note'}`;
   const newTodo = () => app.createTodoNote().catch((e) => app.fail('Could not create To-do list', e));
 
   // Multi-select: Ctrl/Cmd-click toggles, Shift-click picks a range.
@@ -208,7 +209,7 @@ export function NoteList(props: { app: App }) {
             <Show
               when={isTodo()}
               fallback={
-                <button class="icon-btn" title="New note" aria-label="New note" onClick={() => app.createNote('', '')}>
+                <button class="icon-btn" title={newLabel()} aria-label={newLabel()} onClick={() => void app.newInContext()}>
                   <IconPlus />
                 </button>
               }
@@ -293,8 +294,8 @@ export function NoteList(props: { app: App }) {
                   </button>
                 </Show>
                 <Show when={!isSearch() && !isTodo()}>
-                  <button class="btn btn-primary btn-sm" onClick={() => app.createNote('', '')}>
-                    New note
+                  <button class="btn btn-primary btn-sm" onClick={() => void app.newInContext()}>
+                    {newLabel()}
                   </button>
                 </Show>
               </div>

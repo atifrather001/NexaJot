@@ -193,6 +193,8 @@ export async function mockInvoke(cmd: string, a: Record<string, any>): Promise<u
       { id: 't4', name: 'To-do list', body: '# To-do — {{date}}\n\n## ⭐ Today\n- [ ] Task\n\n## 📅 Upcoming\n- [ ] ', variables: ['date'], builtin: true, updated: now() },
       { id: 't5', name: 'Idea', body: '# 💡 Idea name\n\n#idea · **Status:** 🌱 Raw · **Captured:** {{date}}\n\n## 🎯 Problem\n\n## 💡 Solution\n\n## 📊 ICE score\n| Impact | Confidence | Ease | Score |\n| --- | --- | --- | --- |\n|  |  |  |  |\n', variables: ['date'], builtin: true, updated: now() },
       { id: 't6', name: 'Business card', body: '# 📇 Full name\n\n#contact #business-card\n\n## 📇 Contact details\n| Field | Value |\n| --- | --- |\n| Name |  |\n| Company |  |\n| ✉️ Email |  |\n', variables: ['date'], builtin: true, updated: now() },
+      { id: 't7', name: 'Process', body: '# Process — Process name\n\n## Purpose\n', variables: [], builtin: true, updated: now() },
+      { id: 't8', name: 'API key', body: '# 🔑 API key — Service name\n\n| Field | Value |\n| --- | --- |\n| Secret key |  |\n', variables: [], builtin: true, updated: now() },
       { id: 't3', name: 'Project plan', body: '# {{title}}\n\n## Goal\n\n## Milestones\n- [ ] \n\n## Risks\n- ', variables: ['title'], builtin: true, updated: now() },
     ];
     case 'render_template':
