@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.43.0] — 2026-12-30 — Passphrase on every decrypt, copy a secret key
+
+### Added
+- A **Copy** button in the **Secret key** row of API key notes. It copies only the
+  key, without spaces or line breaks around it. Older API key notes get it too.
+
+### Fixed
+- **Decrypt note** opened the note without asking for the passphrase while the
+  library was unlocked. It now asks every time.
+- Text typed or pasted into the Secret key cell stays exactly as it is. Before,
+  auto-formatting could change it, such as `--` into a long dash.
+
 ## [0.42.1] — 2026-12-29 — New app icon
 
 ### Changed

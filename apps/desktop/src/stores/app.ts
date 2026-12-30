@@ -1350,10 +1350,28 @@ function useApp() {
     await loadNotes();
   }
 
-  async function decryptNote(noteId: string) {
-    const plaintext = (await invoke('decrypt_note_cmd', { noteId })) as string;
+  /** Asks for the passphrase every time, even when the library is unlocked. False if the user cancels. */
+  async function decryptNote(noteId: string): Promise<boolean> {
+    if (!(await refreshLockStatus()).has_passphrase) throw 'No passphrase is set on this computer';
+    for (;;) {
+      const passphrase = await promptText('Enter your passphrase', {
+        password: true,
+        placeholder: 'Passphrase',
+        confirmLabel: 'Decrypt',
+        message: 'Your library passphrase is needed to decrypt this note.',
+      });
+      if (passphrase == null) return false;
+      try {
+        await invoke('decrypt_note_cmd', { noteId, passphrase });
+        break;
+      } catch (e) {
+        if (errorMessage(e) !== 'Wrong passphrase') throw e;
+        toast('Wrong passphrase', 'error');
+      }
+    }
+    await refreshLockStatus();
     await loadNotes();
-    return plaintext;
+    return true;
   }
 
   // ── Sharing / comments / presence ──

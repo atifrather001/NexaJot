@@ -20,6 +20,7 @@ import {
   IconUnderline, IconUndo, IconX,
 } from './Icons';
 import { isMac, modKeyName } from '../lib/mail';
+import { cleanSecret, findSecretCells, inSecretCell } from '../lib/secretCells';
 import { filesFrom, pastedImages, prepareImage } from '../lib/images';
 
 export interface EditorProps {
@@ -35,6 +36,8 @@ export interface EditorProps {
   onError?: (msg: string) => void;
   /** A short, non-error hint (e.g. why a button did nothing). */
   onNotice?: (msg: string) => void;
+  /** Something was copied to the clipboard. */
+  onCopied?: (msg: string) => void;
   /** Files dropped/pasted that can't go inline (too large, not an image): add them as attachments. */
   onAttachFiles?: (files: File[]) => Promise<void>;
   header?: JSX.Element;
@@ -78,6 +81,50 @@ const Hashtags = Extension.create({
           apply: (tr, old) => (tr.docChanged ? hashtagDecorations(tr.doc) : old),
         },
         props: { decorations: (state) => key.getState(state) },
+      }),
+    ];
+  },
+});
+
+/** A Copy button in the "Secret key" row. It is drawn over the note, never saved in it. */
+const secretKey = new PluginKey<DecorationSet>('secretCopy');
+function secretDecorations(doc: PMNode, copy: (value: string) => void): DecorationSet {
+  return DecorationSet.create(
+    doc,
+    findSecretCells(doc).flatMap(({ from, to, value }) => [
+      Decoration.node(from, to, { class: 'secret-cell', spellcheck: 'false' }),
+      Decoration.widget(
+        to - 1,
+        () => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn btn-sm secret-copy';
+          b.contentEditable = 'false';
+          b.textContent = 'Copy';
+          b.title = 'Copy only the secret key';
+          b.setAttribute('aria-label', 'Copy secret key');
+          b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the cursor where it is
+          b.addEventListener('click', () => copy(value));
+          return b;
+        },
+        { side: 1, key: `secret-copy:${value}`, ignoreSelection: true, stopEvent: () => true },
+      ),
+    ]),
+  );
+}
+const SecretCopy = Extension.create<{ copy: (value: string) => void }>({
+  name: 'secretCopy',
+  addOptions: () => ({ copy: () => {} }),
+  addProseMirrorPlugins() {
+    const { copy } = this.options;
+    return [
+      new Plugin({
+        key: secretKey,
+        state: {
+          init: (_c, state) => secretDecorations(state.doc, copy),
+          apply: (tr, old) => (tr.docChanged ? secretDecorations(tr.doc, copy) : old),
+        },
+        props: { decorations: (state) => secretKey.getState(state) },
       }),
     ];
   },
@@ -233,6 +280,15 @@ export function RichEditor(props: EditorProps) {
     onCleanup(() => window.removeEventListener('keydown', onKey));
   });
 
+  async function copySecret(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      props.onCopied?.('Secret key copied');
+    } catch (e) {
+      props.onError?.(`Could not copy the secret key: ${String(e)}`);
+    }
+  }
+
   onMount(() => {
     const ed = new TiptapEditor({
       element: host!,
@@ -260,12 +316,19 @@ export function RichEditor(props: EditorProps) {
         Placeholder.configure({ placeholder: props.placeholder ?? 'Start writing…' }),
         TableKit.configure({ table: { resizable: false } }),
         Hashtags,
+        SecretCopy.configure({ copy: (value) => void copySecret(value) }),
         FindInNote,
       ],
       editorProps: {
         attributes: { class: 'ProseMirror', spellcheck: 'true', 'aria-label': 'Note body', role: 'textbox', 'aria-multiline': 'true' },
+        // A key must stay exactly as typed: skip the auto-formatting that turns -- into a dash or _x_ into italics.
+        handleTextInput: (view, from, to, text) => {
+          if (view.composing || !inSecretCell(view.state.selection.$from)) return false;
+          view.dispatch(view.state.tr.insertText(text, from, to).scrollIntoView());
+          return true;
+        },
         // Pasting Markdown from another app (plain text only) converts it to formatting.
-        handlePaste: (_view, event) => {
+        handlePaste: (view, event) => {
           const data = event.clipboardData;
           if (!data) return false;
           // A screenshot (or a copied image) on the clipboard goes into the note inline.
@@ -280,6 +343,12 @@ export function RichEditor(props: EditorProps) {
           }
           const html = data.getData('text/html');
           const text = data.getData('text/plain');
+          // A key pasted into its cell goes in as plain text, without formatting or spaces around it.
+          const secret = cleanSecret(text);
+          if (secret && !/[\r\n]/.test(secret) && inSecretCell(view.state.selection.$from)) {
+            view.dispatch(view.state.tr.insertText(secret).scrollIntoView());
+            return true;
+          }
           if (html || !text || !looksLikeMarkdown(text)) return false;
           if (editor()?.isActive('codeBlock')) return false;
           editor()?.chain().focus().insertContent(markdownToHtml(text)).run();

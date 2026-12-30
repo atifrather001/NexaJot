@@ -2231,16 +2231,44 @@ pub fn encrypt_note_cmd(state: State<'_, AppState>, note_id: String) -> Result<(
     Ok(())
 }
 
-/// Decrypt a note's body back to plaintext (requires an unlocked session).
+/// Open an encrypted note body with the passphrase the user just typed.
+/// `verifier` is the stored `library.verify` payload, if there is one; it only
+/// decides which error to report, because the note's own auth tag is the check.
+fn open_with_passphrase(
+    passphrase: &str,
+    salt: &[u8],
+    verifier: Option<&[u8]>,
+    body: &[u8],
+) -> Result<(jotly_crypto::SessionKey, String), String> {
+    use jotly_crypto::{decrypt_note, derive_master_key, payload_from_bytes};
+
+    let key = derive_master_key(passphrase, salt).map_err(|e| e.to_string())?;
+    let payload = payload_from_bytes(body).map_err(|e| e.to_string())?;
+    if let Ok(plaintext) = decrypt_note(key.as_bytes(), &payload) {
+        return Ok((key, plaintext));
+    }
+    let passphrase_ok = verifier
+        .and_then(|v| payload_from_bytes(v).ok())
+        .and_then(|p| decrypt_note(key.as_bytes(), &p).ok())
+        .is_some_and(|t| t == VERIFIER_PLAINTEXT);
+    Err(if passphrase_ok {
+        "This note was encrypted with a different passphrase".into()
+    } else {
+        "Wrong passphrase".into()
+    })
+}
+
+/// Decrypt a note's body back to plaintext. Always needs the passphrase, even
+/// when the library is unlocked, so an open app doesn't give the note away.
 #[tauri::command]
-pub fn decrypt_note_cmd(state: State<'_, AppState>, note_id: String) -> Result<String, String> {
+pub fn decrypt_note_cmd(
+    state: State<'_, AppState>,
+    note_id: String,
+    passphrase: String,
+) -> Result<String, String> {
     let _sync = crate::folder_sync::KickOnDrop;
-    use jotly_crypto::{decrypt_note, payload_from_bytes};
     use jotly_store::NoteRepo;
 
-    let key = state
-        .session_key_bytes()
-        .ok_or_else(|| "library locked".to_string())?;
     let uuid = parse_id(&note_id)?;
     let conn = open_db(&state)?;
     let repo = NoteRepo::new(&conn);
@@ -2251,8 +2279,14 @@ pub fn decrypt_note_cmd(state: State<'_, AppState>, note_id: String) -> Result<S
     if !note.encrypted {
         return Ok(note.body_text);
     }
-    let payload = payload_from_bytes(&note.body_ydoc).map_err(|e| e.to_string())?;
-    let plaintext = decrypt_note(&key, &payload).map_err(|e| e.to_string())?;
+    let salt_path = library_file(&state, "library.salt")?;
+    if !salt_path.exists() {
+        return Err("No passphrase is set on this computer".into());
+    }
+    let salt = std::fs::read(&salt_path).map_err(|e| e.to_string())?;
+    let verifier = std::fs::read(library_file(&state, "library.verify")?).ok();
+    let (key, plaintext) =
+        open_with_passphrase(&passphrase, &salt, verifier.as_deref(), &note.body_ydoc)?;
     // Older builds encrypted plain text; newer ones encrypt sanitized HTML.
     let html = if looks_like_html(&plaintext) {
         jotly_core::sanitize::sanitize(&plaintext)
@@ -2265,6 +2299,14 @@ pub fn decrypt_note_cmd(state: State<'_, AppState>, note_id: String) -> Result<S
     note.encrypted = false;
     note.updated = chrono::Utc::now();
     repo.update(&note).map_err(|e| e.to_string())?;
+    // Keep the key for this session so the note can be encrypted again in one click.
+    {
+        let mut inner = state.inner.lock().unwrap();
+        inner.session.unlocked = true;
+        inner.session.key = Some(key);
+        inner.session.salt = Some(salt);
+        inner.session.last_activity = Some(std::time::Instant::now());
+    }
     Ok(plaintext)
 }
 
@@ -3085,5 +3127,38 @@ mod vcard_tests {
         assert_eq!(vcard_file_stem("../../etc/passwd"), "______etc_passwd");
         assert_eq!(vcard_file_stem("📇"), "Contact");
         assert_eq!(vcard_file_stem(""), "Contact");
+    }
+}
+
+#[cfg(test)]
+mod decrypt_tests {
+    use super::{open_with_passphrase, VERIFIER_PLAINTEXT};
+    use jotly_crypto::{derive_master_key, encrypt_note, payload_to_bytes};
+
+    const SALT: [u8; 16] = [7; 16];
+
+    fn sealed(passphrase: &str, text: &str) -> Vec<u8> {
+        let key = derive_master_key(passphrase, &SALT).unwrap();
+        payload_to_bytes(&encrypt_note(key.as_bytes(), text).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn decrypt_needs_the_right_passphrase() {
+        let body = sealed("correct horse", "sk-secret");
+        let verify = sealed("correct horse", VERIFIER_PLAINTEXT);
+        let open = |p: &str| open_with_passphrase(p, &SALT, Some(&verify), &body).map(|r| r.1);
+        assert_eq!(open("correct horse").unwrap(), "sk-secret");
+        assert_eq!(open("wrong horse").unwrap_err(), "Wrong passphrase");
+        assert_eq!(open("").unwrap_err(), "Wrong passphrase");
+    }
+
+    #[test]
+    fn note_from_another_passphrase_says_so() {
+        let body = sealed("old one", "sk-secret");
+        let verify = sealed("new one", VERIFIER_PLAINTEXT);
+        let err = open_with_passphrase("new one", &SALT, Some(&verify), &body)
+            .map(|r| r.1)
+            .unwrap_err();
+        assert!(err.contains("different passphrase"), "{err}");
     }
 }
