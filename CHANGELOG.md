@@ -16,7 +16,7 @@
 ### Security
 - Updated `zbus`, a Linux-only library, to versions that fix RUSTSEC-2026-0752. The
   Mac and Windows apps don't use it.
-- Updated build and test tools (`js-yaml`, `ws`, `minimatch`, `vitest`) that had
+- Updated build and test tools (`js-yaml`, `ws`, `minimatch`, `brace-expansion`) that had
   security notices. They aren't part of the app.
 
 ## [0.44.0] — 2026-12-30 — New notes stay in your notebook, template categories
