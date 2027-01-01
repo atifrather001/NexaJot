@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.45.0] — 2027-01-01 — Format painter, Checkbox button
+
+### Added
+- **Format painter**, the paint roller in the note toolbar. Select text that looks
+  the way you want, click the roller, then select the text to change, or click one
+  word. It copies bold, italic, underline, strikethrough, highlight and inline
+  code, plus heading style and alignment. Double-click the roller to paint several
+  places; press Esc to stop. Links keep working.
+
+### Changed
+- The checklist icon in the note toolbar is now a labeled **Checkbox** button. It
+  adds a checkbox to the line you are on, or to every line you selected.
+
 ## [0.44.0] — 2026-12-30 — New notes stay in your notebook, template categories
 
 ### Added

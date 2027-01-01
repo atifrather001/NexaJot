@@ -52,6 +52,7 @@ export const IconItalic = (p: P) => svg(<path d="M10 4h8M6 20h8M14 4l-4 16" />, 
 export const IconUnderline = (p: P) => svg(<path d="M7 4v7a5 5 0 0010 0V4M5 20h14" />, p);
 export const IconStrike = (p: P) => svg(<path d="M4 12h16M16 6.5A4 4 0 0012 5c-2.5 0-4 1.3-4 3 0 1.4 1 2.3 3 3M8 17.5A4 4 0 0012 19c2.5 0 4-1.3 4-3" />, p);
 export const IconHighlight = (p: P) => svg(<><path d="M9 11l-5 5v4h4l5-5" /><path d="M14 4l6 6-7 7-6-6z" /></>, p);
+export const IconPaintbrush = (p: P) => svg(<><rect x="4" y="3" width="14" height="6" rx="1.5" /><path d="M18 6h2.5v6H12v3" /><path d="M10.5 15h3v6h-3z" /></>, p);
 export const IconCode = (p: P) => svg(<path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />, p);
 export const IconList = (p: P) => svg(<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />, p);
 export const IconListOrdered = (p: P) => svg(<path d="M10 6h10M10 12h10M10 18h10M4 4v4M3 18h3l-3 3h3M3 11h2.5l-2.5 3h3" />, p);
