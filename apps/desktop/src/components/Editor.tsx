@@ -16,10 +16,11 @@ import { Placeholder } from '@tiptap/extension-placeholder';
 import { TableKit } from '@tiptap/extension-table';
 import {
   IconAlignCenter, IconAlignLeft, IconBold, IconCode, IconHighlight, IconHr, IconImage, IconItalic,
-  IconLink, IconList, IconListOrdered, IconQuote, IconRedo, IconStrike, IconTable, IconTasks,
+  IconLink, IconList, IconListOrdered, IconPaintbrush, IconQuote, IconRedo, IconStrike, IconTable, IconTasks,
   IconUnderline, IconUndo, IconX,
 } from './Icons';
 import { isMac, modKeyName } from '../lib/mail';
+import { copyFormat, paintFormat, type PaintFormat } from '../lib/formatPainter';
 import { cleanSecret, findSecretCells, inSecretCell } from '../lib/secretCells';
 import { filesFrom, pastedImages, prepareImage } from '../lib/images';
 
@@ -280,6 +281,65 @@ export function RichEditor(props: EditorProps) {
     onCleanup(() => window.removeEventListener('keydown', onKey));
   });
 
+  // ── Format painter ──
+  /** The copied format while the brush is on. `locked` (double-click) keeps it on for several uses. */
+  const [painter, setPainter] = createSignal<{ format: PaintFormat; locked: boolean } | null>(null);
+  function clickPainter(e: MouseEvent) {
+    const ed = editor();
+    const double = e.detail === 2;
+    if (!ed || e.detail > 2) return;
+    if (painter() && !double) {
+      setPainter(null);
+      return;
+    }
+    const format = painter()?.format ?? copyFormat(ed.state);
+    if (!format) {
+      if (!double) props.onNotice?.('Select the text whose format you want to copy first. Images and code blocks have none.');
+      return;
+    }
+    setPainter({ format, locked: double });
+  }
+  onMount(() => {
+    let fromNote = false;
+    let timer: number | undefined;
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      // Ticking a checkbox or pressing Copy in the note isn't painting.
+      fromNote = e.button === 0 && !!painter() && !!editor()?.view.dom.contains(el) && !el?.closest('button, input, label');
+    };
+    // On window: a selection dragged past the edge of the note still counts.
+    const onUp = () => {
+      if (!fromNote) return;
+      fromNote = false;
+      // Let the editor pick up the new selection first.
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const ed = editor();
+        const p = painter();
+        if (!ed || ed.isDestroyed || !p) return;
+        const tr = paintFormat(ed.state, p.format);
+        if (!tr) return;
+        ed.view.dispatch(tr);
+        if (!p.locked) setPainter(null);
+      }, 30);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !painter()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPainter(null);
+    };
+    window.addEventListener('mousedown', onDown, true);
+    window.addEventListener('mouseup', onUp, true);
+    window.addEventListener('keydown', onKey, true);
+    onCleanup(() => {
+      clearTimeout(timer);
+      window.removeEventListener('mousedown', onDown, true);
+      window.removeEventListener('mouseup', onUp, true);
+      window.removeEventListener('keydown', onKey, true);
+    });
+  });
+
   async function copySecret(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -493,7 +553,7 @@ export function RichEditor(props: EditorProps) {
     if (files.length) void insertFiles(files);
   }
 
-  const Btn = (p: { label: string; active?: boolean; onClick: () => void; children: JSX.Element; disabled?: boolean; blocked?: boolean }) => (
+  const Btn = (p: { label: string; active?: boolean; onClick: (e: MouseEvent) => void; children: JSX.Element; disabled?: boolean; blocked?: boolean }) => (
     <button
       type="button"
       class="icon-btn"
@@ -528,6 +588,15 @@ export function RichEditor(props: EditorProps) {
           <Btn label="Redo" onClick={() => chain().redo().run()} disabled={(tick(), !editor()?.can().redo())}>
             <IconRedo />
           </Btn>
+          <Btn
+            label={painter()
+              ? `Format painter is on${painter()!.locked ? ' until you turn it off' : ''}: select text to paint it (Esc to stop)`
+              : 'Format painter: copy the format of the selected text, then select the text to paint. Double-click to paint several times.'}
+            active={!!painter()}
+            onClick={clickPainter}
+          >
+            <IconPaintbrush />
+          </Btn>
           <span class="tb-sep" />
           <select
             class="select"
@@ -555,9 +624,19 @@ export function RichEditor(props: EditorProps) {
           <Btn label="Inline code" active={is('code')} blocked={!markAllowed('code')} onClick={format('code', () => chain().toggleCode().run())}><IconCode /></Btn>
           <Btn label="Link" active={is('link')} blocked={!markAllowed('link')} onClick={format('link', () => void setLink())}><IconLink /></Btn>
           <span class="tb-sep" />
+          <button
+            type="button"
+            class="tb-labeled"
+            classList={{ active: is('taskList') }}
+            title="Add a checkbox to this line, or to every selected line. Click again to remove it."
+            aria-pressed={is('taskList') ? 'true' : 'false'}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => chain().toggleTaskList().run()}
+          >
+            <IconTasks /> Checkbox
+          </button>
           <Btn label="Bulleted list" active={is('bulletList')} onClick={() => chain().toggleBulletList().run()}><IconList /></Btn>
           <Btn label="Numbered list" active={is('orderedList')} onClick={() => chain().toggleOrderedList().run()}><IconListOrdered /></Btn>
-          <Btn label="Checklist" active={is('taskList')} onClick={() => chain().toggleTaskList().run()}><IconTasks /></Btn>
           <Btn label="Quote" active={is('blockquote')} onClick={() => chain().toggleBlockquote().run()}><IconQuote /></Btn>
           <span class="tb-sep" />
           <Btn label="Align left" active={false} onClick={() => chain().setTextAlign('left').run()}><IconAlignLeft /></Btn>
@@ -622,7 +701,7 @@ export function RichEditor(props: EditorProps) {
       <div class="editor-scroll">
         <div class="editor-inner">
           {props.header}
-          <div ref={host} class="editor-host" />
+          <div ref={host} class="editor-host" classList={{ painting: !!painter() }} />
           {props.footer}
         </div>
       </div>

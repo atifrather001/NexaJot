@@ -40,6 +40,9 @@ report.
 - [ ] 3.7 Undo and redo (toolbar and Ctrl+Z / Ctrl+Shift+Z).
 - [ ] 3.8 Markdown shortcuts while typing: `# ` heading, `- ` bullet, `1. ` numbered, `[ ] ` checklist, `> ` quote, ` ``` ` code block.
 - [ ] 3.9 Paste Markdown text from Notepad or a website: it becomes headings, lists, checklists and tables.
+- [ ] 3.10 Format painter: select formatted text, click the paint roller, then select other text: it gets the same look and the roller turns off.
+- [ ] 3.11 Double-click the paint roller: it stays on for several selections until you press Esc or click it again.
+- [ ] 3.12 Checkbox button: adds a checkbox to the line, or to every selected line; click again to remove it.
 
 ## 4. Tags and hashtags
 
