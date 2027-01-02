@@ -12,6 +12,17 @@
 `tauri.conf.json` `version` + `CHANGELOG.md` move together. Pre-1.0 phases use
 minor bumps (0.1.0 … 0.11.0).
 
+## Web version
+
+`docs/app` is the built web version. GitHub Pages serves it at
+<https://atifrather001.github.io/NexaJot/app/> once it is on `main`. Rebuild and
+commit it in the same pull request as every version bump, so its version and
+**Check for Updates** match the release:
+
+```bash
+cd apps/desktop && npm ci && npm run build:web
+```
+
 ## macOS: sign + notarize
 
 1. Import the **Developer ID Application** certificate into the CI keychain:

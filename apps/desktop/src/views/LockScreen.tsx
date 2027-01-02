@@ -1,6 +1,6 @@
 import { createSignal } from 'solid-js';
 import type { App } from '../stores/app';
-import { errorMessage } from '../lib/api';
+import { asset, errorMessage, isTauri } from '../lib/api';
 
 /**
  * Lock screen shown when the library is locked. Entering the passphrase
@@ -28,9 +28,9 @@ export function LockScreen(props: { app: App }) {
 
   return (
     <div class="flex flex-col items-center justify-center h-full" style={{ background: 'var(--bg)' }}>
-      <div class="card" style={{ width: '360px' }}>
+      <div class="card" style={{ width: '360px', 'max-width': '100%' }}>
         <div class="flex items-center gap-2 mb-4">
-          <img src="/jotly-logo.png" alt="" width="32" height="32" style={{ 'border-radius': '7px' }} />
+          <img src={asset('jotly-logo.png')} alt="" width="32" height="32" style={{ 'border-radius': '7px' }} />
           <span style={{ 'font-weight': 700, 'font-size': '18px' }}>NexaJot</span>
         </div>
         <div class="text-sm text-fg-muted mb-3">Library locked. Enter your passphrase to unlock.</div>
@@ -48,7 +48,7 @@ export function LockScreen(props: { app: App }) {
           {busy() ? 'Unlocking…' : 'Unlock'}
         </button>
         <div class="text-caption text-fg-muted mt-3">
-          Keys are derived locally (Argon2id) and never leave the device.
+          Keys are derived locally ({isTauri() ? 'Argon2id' : 'PBKDF2'}) and never leave the device.
         </div>
       </div>
     </div>

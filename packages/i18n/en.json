@@ -67,7 +67,7 @@
   "settings.importEnex": "Import from .enex file",
   "settings.exportJson": "Export JSON backup",
   "settings.noBackups": "No backups yet.",
-  "onboarding.welcomeTitle": "Welcome to Jotly",
+  "onboarding.welcomeTitle": "Welcome to NexaJot",
   "onboarding.welcomeBody": "Offline-first notes, tasks and knowledge. Everything stays on your device.",
   "onboarding.themeTitle": "Choose a theme",
   "onboarding.themeBody": "Dark is the brand default. You can change this any time.",

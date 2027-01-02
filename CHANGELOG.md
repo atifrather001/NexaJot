@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.46.0] — 2027-01-02 — NexaJot in your browser
+
+### Added
+- **A web version** at <https://atifrather001.github.io/NexaJot/app/>, for computers and
+  phones, with nothing to install. It has the same editor, notebooks, tags, templates,
+  search, to-dos, business card scanner, Evernote and Markdown import, exports and
+  encrypted notes. Notes are stored in that browser and never uploaded, so they don't
+  sync with the app. Settings has a backup file you can save and restore, and
+  **Export all notes (.enex)** moves notes into the app.
+
+### Fixed
+- The first-run screen still said "Welcome to Jotly".
+
 ## [0.45.0] — 2027-01-01 — Format painter, Checkbox button
 
 ### Added

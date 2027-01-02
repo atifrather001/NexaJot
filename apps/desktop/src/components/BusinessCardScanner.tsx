@@ -1,3 +1,4 @@
+import { isTauri } from '../lib/api';
 import { createMemo, createSignal, For, Show, onCleanup, createEffect, batch } from 'solid-js';
 import type { App } from '../stores/app';
 import { CARD_FIELDS, EMPTY_CARD, parseCard, suggestTags, tagSlug, type CardFields } from '../lib/businessCard';
@@ -323,7 +324,7 @@ function ScannerInner(props: { app: App }) {
               <div class="tpl-actions">
                 <label class="bcard-check">
                   <input type="checkbox" checked={addToContacts()} onChange={(e) => setAddToContacts(e.currentTarget.checked)} />
-                  Also add to this computer's Contacts
+                  {isTauri() ? "Also add to this computer's Contacts" : 'Also download a contact file (.vcf)'}
                 </label>
                 <span style={{ flex: '1' }} />
                 <button class="btn btn-sm btn-ghost" onClick={close}>Cancel</button>

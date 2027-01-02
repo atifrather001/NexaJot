@@ -118,7 +118,13 @@ export function App() {
         <a href="#main" class="skip-link">
           Skip to content
         </a>
-        <div class="app-shell">
+        <div class="app-shell" data-pane={app.pane()}>
+          <div class="mobile-bar">
+            <button aria-pressed={app.pane() === 'nav'} onClick={() => app.setPane(app.pane() === 'nav' ? 'main' : 'nav')}>Menu</button>
+            <Show when={app.pane() === 'note'}>
+              <button onClick={() => app.setPane('main')}>‹ Back</button>
+            </Show>
+          </div>
           <Sidebar app={app} />
           <ResizeHandle cssVar="--sidebar-width" storageKey="jotly.sidebarWidth" min={180} max={480} label="Resize sidebar" />
           <main id="main" class="contents" aria-label="Workspace">

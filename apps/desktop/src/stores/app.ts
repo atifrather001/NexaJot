@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
-import { call as invoke, errorMessage, isTauri } from '../lib/api';
+import { asset, call as invoke, errorMessage, isTauri } from '../lib/api';
 import { markdownToHtml, parseMarkdownFile } from '../lib/markdown';
 import { escapeHtml, htmlToText } from '../lib/html';
 import { contactMarkdown, contactTitle, isBusinessCardTemplate, toVCard, type CardFields } from '../lib/businessCard';
@@ -241,7 +241,10 @@ export interface DialogRequest {
 export type Theme = 'dark' | 'light';
 
 function useApp() {
-  const [view, setView] = createSignal<View>('notes');
+  const [view, setViewSig] = createSignal<View>('notes');
+  /** On a phone one pane shows at a time: the sidebar, the list (or other view), or the note. */
+  const [pane, setPane] = createSignal<'nav' | 'main' | 'note'>('main');
+  const setView = (v: View) => { setPane('main'); return setViewSig(v); };
   const [notebooks, setNotebooks] = createStore<Notebook[]>([]);
   const [tags, setTags] = createStore<Tag[]>([]);
   const [notes, setNotes] = createStore<Note[]>([]);
@@ -261,13 +264,24 @@ function useApp() {
   const openAbout = () => setAboutOpen(true);
   const closeAbout = () => setAboutOpen(false);
   async function appInfo(): Promise<AppInfo> {
-    if (!isTauri()) return { name: 'NexaJot', version: 'demo', tauri: '-', webview: '-', os: navigator.platform || 'Browser', arch: '' };
+    if (!isTauri()) return { name: 'NexaJot', version: __APP_VERSION__, tauri: '', webview: '', os: 'Web version', arch: '' };
     return (await invoke('app_info')) as AppInfo;
   }
   /** Look for a newer version. The result shows in its own small window. */
   async function checkForUpdates() {
-    if (!isTauri()) { toast('Updates can only be checked in the NexaJot app'); return; }
+    if (!isTauri()) return checkWebUpdate();
     try { await invoke('check_for_updates'); } catch (e) { fail('Could not check for updates', e); }
+  }
+  /** The web version updates by reloading: compare with the version on the site. */
+  async function checkWebUpdate() {
+    try {
+      const res = await fetch(asset('version.json'), { cache: 'no-store' });
+      if (!res.ok) throw new Error(`the site answered ${res.status}`);
+      const { version } = (await res.json()) as { version: string };
+      if (version === __APP_VERSION__) { toast(`NexaJot ${version} is the newest version`, 'success'); return; }
+      const ok = await confirmAction(`NexaJot ${version} is ready`, { message: `You have ${__APP_VERSION__}. Reload the page to update. Your notes stay.`, confirmLabel: 'Reload' });
+      if (ok) window.location.reload();
+    } catch (e) { fail('Could not check for updates', e); }
   }
   async function openProjectUrl(url: string) {
     if (!isTauri()) { window.open(url, '_blank', 'noopener'); return; }
@@ -327,7 +341,9 @@ function useApp() {
     return true;
   }
   async function thirdPartyLicenses(): Promise<string> {
-    return isTauri() ? ((await invoke('third_party_licenses')) as string) : 'License list is available in the desktop app.';
+    if (isTauri()) return (await invoke('third_party_licenses')) as string;
+    const res = await fetch(asset('licenses.txt')).catch(() => null);
+    return res?.ok ? res.text() : 'Could not load the license list.';
   }
   const [theme, setThemeSig] = createSignal<Theme>((localStorage.getItem('jotly.theme') as Theme) || 'dark');
   const [saveState, setSaveState] = createSignal<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -684,6 +700,7 @@ function useApp() {
       focusTitleId = note.id;
       setSelectedNoteId(note.id);
       setView('notes');
+      setPane('note');
       return note;
     } catch (e) {
       fail('Could not create note', e);
@@ -1301,6 +1318,11 @@ function useApp() {
     );
     void loadSharedNotebooks();
     window.setInterval(() => void loadSharedNotebooks(), 20_000);
+  } else {
+    // NexaJot open in two browser tabs: show what the other one saved.
+    void import('../lib/web/backend').then(({ onOtherTab }) =>
+      onOtherTab((ids) => void onRemoteSync({ changed_notes: ids, notebooks_changed: true, tags_changed: true, errors: [] })),
+    ).catch((e) => console.error('web backend', e));
   }
 
   // ── Cloud folder backup ──
@@ -1339,6 +1361,18 @@ function useApp() {
   }
   async function exportJsonBackup(outputPath: string) {
     return (await invoke('export_json_backup_cmd', { outputPath })) as string;
+  }
+  /** Web version: replace everything with a backup file. Returns the number of notes. */
+  async function restoreWebBackup(text: string) {
+    const count = (await invoke('restore_web_backup', { text })) as number;
+    setSelectedNoteId(null);
+    setFilter({ kind: 'all' });
+    await Promise.all([loadAll(), loadTemplates(), refreshLockStatus()]);
+    return count;
+  }
+  /** Web version: save an attachment to the browser's downloads. */
+  async function saveAttachment(id: string) {
+    await invoke('save_attachment', { id });
   }
   async function createBackup() {
     return (await invoke('create_backup_cmd')) as { path: string; created_at: string; size: number };
@@ -1409,7 +1443,7 @@ function useApp() {
 
   /** Asks for the passphrase every time, even when the library is unlocked. False if the user cancels. */
   async function decryptNote(noteId: string): Promise<boolean> {
-    if (!(await refreshLockStatus()).has_passphrase) throw 'No passphrase is set on this computer';
+    if (!(await refreshLockStatus()).has_passphrase) throw 'No passphrase is set here';
     for (;;) {
       const passphrase = await promptText('Enter your passphrase', {
         password: true,
@@ -1528,12 +1562,15 @@ function useApp() {
     if (!visibleNotes().some((x) => x.id === id)) setFilter({ kind: 'all' });
     setListQuery('');
     setView('notes');
+    setPane('note');
     setSelectedNoteId(id);
   }
 
   return {
     view,
     setView,
+    pane,
+    setPane,
     // Store-backed collections are exposed as accessors so components can call
     // app.notes() / app.notebooks() reactively.
     notebooks: () => notebooks,
@@ -1574,6 +1611,9 @@ function useApp() {
     loadNoteTags,
     loadNotes,
     loadTrash,
+    notebookPlace: isTauri()
+      ? 'Saved in your NexaJot library on this computer, and copied to your backup folder (for example OneDrive) when cloud backup is on.'
+      : 'Saved in this browser.',
     createNotebook,
     renameNotebook,
     deleteNotebook,
@@ -1646,6 +1686,8 @@ function useApp() {
     exportNoteMarkdown,
     exportJsonBackup,
     createBackup,
+    restoreWebBackup,
+    saveAttachment,
     listBackups,
     logicalDbHash,
     locked,

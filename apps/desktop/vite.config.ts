@@ -1,7 +1,7 @@
-import { cpSync, existsSync, mkdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import solidPlugin from 'vite-plugin-solid';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,17 +30,41 @@ function copyOcrAssets() {
   }
 }
 
-export default defineConfig(() => {
-  copyOcrAssets();
+const tauriConf = JSON.parse(readFileSync(join(here, 'src-tauri/tauri.conf.json'), 'utf8')) as { version: string };
+
+/**
+ * `npm run build:web`: the version that runs in a browser, written to docs/app
+ * so GitHub Pages serves it at https://atifrather001.github.io/NexaJot/app/.
+ */
+function webVersion(): Plugin {
+  const csp = [
+    "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:", "font-src 'self'", "connect-src 'self' data:", "object-src 'none'", "base-uri 'none'", "form-action 'none'",
+  ].join('; ');
   return {
-    plugins: [solidPlugin()],
+    name: 'nexajot-web',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' }],
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: tauriConf.version }) + '\n' });
+      this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: readFileSync(join(here, '../../THIRD_PARTY_LICENSES.md'), 'utf8') });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  copyOcrAssets();
+  const web = mode === 'web';
+  return {
+    base: web ? './' : '/',
+    define: { __APP_VERSION__: JSON.stringify(tauriConf.version) },
+    plugins: [solidPlugin(), ...(web ? [webVersion()] : [])],
     build: {
       target: 'esnext',
       modulePreload: { polyfill: false },
-      outDir: 'dist',
+      outDir: web ? join(here, '../../docs/app') : 'dist',
       emptyOutDir: true,
       // The app, and the small Check for Updates window.
-      rollupOptions: { input: [join(here, 'index.html'), join(here, 'updates.html')] },
+      rollupOptions: { input: [join(here, 'index.html'), ...(web ? [] : [join(here, 'updates.html')])] },
     },
     resolve: {
       conditions: ['browser'],

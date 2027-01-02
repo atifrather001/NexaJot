@@ -1,6 +1,6 @@
 # NexaJot by NexaSecureAI
 
-**[Download NexaJot](https://atifrather001.github.io/NexaJot/)**
+**[Download NexaJot](https://atifrather001.github.io/NexaJot/)** or **[use it in your browser](https://atifrather001.github.io/NexaJot/app/)**
 
 ![NexaJot](docs/screens/app.png)
 
@@ -32,8 +32,9 @@ cd ../.. && cargo build -p jotly-desktop --features custom-protocol
 
 `--features custom-protocol` embeds the built UI. Without it the binary loads
 the Vite dev server (`npm run dev` in `apps/desktop`). Running `npm run dev` alone
-and opening `http://localhost:5173` in a browser gives a demo mode backed by
-localStorage.
+and opening `http://localhost:5173` in a browser gives the web version, which
+keeps its notes in that browser. `npm run build:web` writes the published copy to
+`docs/app`; see [docs/release.md](docs/release.md).
 
 For hot-reload dev mode, tests, budget checks and troubleshooting see
 [docs/user/running.md](docs/user/running.md).

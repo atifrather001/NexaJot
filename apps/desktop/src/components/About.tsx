@@ -1,5 +1,6 @@
 import { createResource, createSignal, Show } from 'solid-js';
 import type { App } from '../stores/app';
+import { asset, isTauri } from '../lib/api';
 import { IconCopy, IconX } from './Icons';
 
 const REPO = 'https://github.com/atifrather001/jotly';
@@ -33,7 +34,7 @@ export function AboutDialog(props: { app: App }) {
     const arch = i.arch === 'x86_64' ? 'x64' : i.arch === 'aarch64' ? 'arm64' : i.arch;
     return [
       `NexaJot ${i.version}`,
-      `Tauri ${i.tauri}${i.webview ? ` · WebView ${i.webview}` : ''}`,
+      ...(i.tauri ? [`Tauri ${i.tauri}${i.webview ? ` · WebView ${i.webview}` : ''}`] : []),
       `${i.os}${arch ? ` (${arch})` : ''}`,
     ].join('\n');
   };
@@ -75,14 +76,19 @@ export function AboutDialog(props: { app: App }) {
             }
           >
             <div class="about-body">
-              <img class="about-logo" src="/jotly-logo.png" alt="NexaJot logo" width="128" height="128" />
+              <img class="about-logo" src={asset('jotly-logo.png')} alt="NexaJot logo" width="128" height="128" />
               <h2 id="about-title" class="about-name">NexaJot</h2>
               <div class="about-version">Version {info()?.version ?? '…'}</div>
               <div class="about-by">An App by NexaSecure Cloud and AI</div>
               <p class="about-desc">
-                A private, local-first notes app for Windows and macOS. Write rich notes with checklists, tables and
-                Markdown, organize them in notebooks and #tags, lock sensitive notes with encryption, and back up to
-                OneDrive, iCloud Drive, Google Drive or Dropbox.
+                <Show
+                  when={isTauri()}
+                  fallback="A private notes app. This is the web version: your notes are stored in this browser only and are never uploaded. The Mac and Windows apps add cloud backup, shared notebooks and the web clipper."
+                >
+                  A private, local-first notes app for Windows and macOS. Write rich notes with checklists, tables and
+                  Markdown, organize them in notebooks and #tags, lock sensitive notes with encryption, and back up to
+                  OneDrive, iCloud Drive, Google Drive or Dropbox.
+                </Show>
               </p>
               <div class="about-actions">
                 <button class="btn btn-ghost about-btn" onClick={() => app.openProjectUrl(REPO)}><IconGlobe /> GitHub</button>
@@ -98,7 +104,7 @@ export function AboutDialog(props: { app: App }) {
                   Free and open source under the MIT License.{' '}
                   <a href="#" onClick={(e) => { e.preventDefault(); app.openProjectUrl(REPO); }}>Source ↗</a>
                 </div>
-                <div>Includes Tauri, SolidJS, Tiptap, SQLite and other open-source software.</div>
+                <div>Includes {isTauri() ? 'Tauri, SolidJS, Tiptap, SQLite' : 'SolidJS, Tiptap'} and other open-source software.</div>
               </div>
             </div>
           </Show>

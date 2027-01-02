@@ -1,6 +1,10 @@
 import { For, Show } from 'solid-js';
 import { SHORTCUTS } from '../views/Onboarding';
+import { isTauri } from '../lib/api';
 import { t } from '../i18n';
+
+/** Browsers keep these for new windows and switching tabs. */
+const BROWSER_OWNS = ['New note', 'New note from template', 'Switch notebook'];
 
 /** Keyboard shortcut cheat sheet overlay (opened with `?`). */
 export function Shortcuts({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -20,7 +24,7 @@ export function Shortcuts({ open, onClose }: { open: boolean; onClose: () => voi
             <button class="btn btn-sm btn-ghost" aria-label={t('shortcuts.close')} onClick={onClose}>✕</button>
           </div>
           <ul class="list-none divide-y divide-border">
-            <For each={SHORTCUTS}>
+            <For each={isTauri() ? SHORTCUTS : SHORTCUTS.filter(([, label]) => !BROWSER_OWNS.includes(label))}>
               {([keys, label]) => (
                 <li class="flex items-center justify-between py-2 text-sm">
                   <span class="text-fg-muted">{label}</span>
