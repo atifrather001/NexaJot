@@ -44,9 +44,9 @@ In that case run `npm run dev` in `apps/desktop` first, or the window stays
 blank. Release builds use the same flag:
 `cargo build -p jotly-desktop --release --features custom-protocol`.
 
-**Option C — UI only, in a browser (demo mode):** `cd apps/desktop && npm run dev`
-and open `http://localhost:5173`. Without the Tauri backend the app uses an
-in-browser demo store (saved to localStorage), which is handy for UI work.
+**Option C — the web version, in a browser:** `cd apps/desktop && npm run dev`
+and open `http://localhost:5173`. Without the Tauri backend the app keeps notes in the
+browser storage ([`src/lib/web`](../../apps/desktop/src/lib/web)), which is handy for UI work.
 
 ## What "working" looks like
 

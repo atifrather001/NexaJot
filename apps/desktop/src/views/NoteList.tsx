@@ -51,6 +51,7 @@ export function NoteList(props: { app: App }) {
     } else {
       clearPicked();
       anchor = id;
+      app.setPane('note');
     }
     app.setSelectedNoteId(id);
   }

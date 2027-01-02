@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, Show, on, onMount } from 'solid-js';
 import { useApp } from '../stores/app';
+import { isTauri } from '../lib/api';
 
 interface Attachment {
   id: string;
@@ -84,9 +85,11 @@ export function AttachmentPanel({ app, noteId }: { app: ReturnType<typeof useApp
               onChange={(e) => e.currentTarget.files && addFiles(e.currentTarget.files)}
             />
           </label>
-          <button class="btn btn-sm btn-ghost" disabled={busy()} onClick={runOcr}>
-            {busy() ? 'Working…' : 'Run OCR'}
-          </button>
+          <Show when={isTauri()}>
+            <button class="btn btn-sm btn-ghost" disabled={busy()} onClick={runOcr}>
+              {busy() ? 'Working…' : 'Run OCR'}
+            </button>
+          </Show>
         </div>
       </div>
 
@@ -115,11 +118,16 @@ export function AttachmentPanel({ app, noteId }: { app: ReturnType<typeof useApp
               <div class="flex flex-col">
                 <span class="font-medium">{a.filename}</span>
                 <span class="text-caption text-fg-muted">
-                  {a.mime} · {humanSize(a.size)} · OCR: {a.ocr_status}
+                  {a.mime} · {humanSize(a.size)}{isTauri() ? ` · OCR: ${a.ocr_status}` : ''}
                 </span>
               </div>
               <div class="flex gap-2">
-                <Show when={a.mime === 'application/pdf'}>
+                <Show when={!isTauri()}>
+                  <button class="btn btn-sm btn-ghost" onClick={() => app.saveAttachment(a.id).catch((e) => app.fail('Could not save the file', e))}>
+                    Download
+                  </button>
+                </Show>
+                <Show when={isTauri() && a.mime === 'application/pdf'}>
                   <button class="btn btn-sm btn-ghost" onClick={() => app.extractPdfText(a.id).then(refresh)}>
                     Extract PDF text
                   </button>

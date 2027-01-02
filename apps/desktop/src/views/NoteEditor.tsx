@@ -10,7 +10,7 @@ import { ShareDialog } from '../components/ShareDialog';
 import { PresenceBar } from '../components/PresenceBar';
 import { CommentsPanel } from '../components/CommentsPanel';
 import { AiPanel } from '../components/AiPanel';
-import { errorMessage } from '../lib/api';
+import { errorMessage, isTauri } from '../lib/api';
 import { HASHTAG_RE, extractHashtags, getHashtagMode, hashtagSource, isHashtagName } from '../lib/markdown';
 import { htmlToText } from '../lib/html';
 import { imageName, isInlineImage } from '../lib/images';
@@ -302,7 +302,11 @@ function NoteEditorInner(props: { app: App; noteId: string; aiOn: boolean }) {
     if (timer) clearTimeout(timer);
     timer = window.setTimeout(flush, SAVE_DEBOUNCE_MS);
   }
-  const beforeUnload = () => void flush();
+  const beforeUnload = (e: BeforeUnloadEvent) => {
+    // A browser tab may close before the last words are stored: ask first.
+    if (!isTauri() && (pendingHtml !== null || titleDirty)) e.preventDefault();
+    void flush();
+  };
   window.addEventListener('beforeunload', beforeUnload);
   onCleanup(() => {
     window.removeEventListener('beforeunload', beforeUnload);
@@ -411,7 +415,7 @@ function NoteEditorInner(props: { app: App; noteId: string; aiOn: boolean }) {
                   class="menu-item"
                   onClick={async () => {
                     close();
-                    const name = await app.promptText('New notebook', { placeholder: 'Notebook name', message: 'Saved in your NexaJot library on this computer, and copied to your backup folder (for example OneDrive) when cloud backup is on.', confirmLabel: 'Create and move' });
+                    const name = await app.promptText('New notebook', { placeholder: 'Notebook name', message: app.notebookPlace, confirmLabel: 'Create and move' });
                     if (!name) return;
                     const nb = await app.createNotebook(name);
                     await flush();
@@ -450,7 +454,7 @@ function NoteEditorInner(props: { app: App; noteId: string; aiOn: boolean }) {
             )}
           </Show>
           <span class="save-state" aria-live="polite">{saveLabel()}</span>
-          <PresenceBar app={app} noteId={id} />
+          <Show when={isTauri()}><PresenceBar app={app} noteId={id} /></Show>
           <button
             class="icon-btn"
             classList={{ active: !!note()?.pinned }}
@@ -477,9 +481,11 @@ function NoteEditorInner(props: { app: App; noteId: string; aiOn: boolean }) {
               <IconSparkle />
             </button>
           </Show>
-          <button class="icon-btn" title="Share" aria-label="Share" onClick={() => setSharing(true)}>
-            <IconShare />
-          </button>
+          <Show when={isTauri()}>
+            <button class="icon-btn" title="Share" aria-label="Share" onClick={() => setSharing(true)}>
+              <IconShare />
+            </button>
+          </Show>
           <Dropdown
             trigger={(toggle) => (
               <button class="icon-btn" title="More actions" aria-label="More actions" onClick={toggle}>

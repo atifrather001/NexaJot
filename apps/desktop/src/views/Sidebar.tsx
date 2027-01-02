@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { App, View } from '../stores/app';
-import { isTauri } from '../lib/api';
+import { asset, isTauri } from '../lib/api';
 import {
   IconBook, IconBulb, IconChevron, IconCloud, IconContact, IconEdit, IconHome, IconKey, IconListCheck, IconMoon, IconNote, IconPlus, IconProcess, IconSearch,
   IconStar, IconSun, IconTag, IconTasks, IconTrash, IconX,
@@ -18,7 +18,8 @@ export function Sidebar(props: { app: App }) {
   const f = () => app.filter();
   const newLabel = () => ({ todo: 'New To-do', tasks: 'New task', category: `New ${app.currentCategory()?.singular ?? 'note'}`, notes: 'New note' })[app.creationContext()];
   const newTitle = () =>
-    ({ todo: 'New To-do list from the To-do template (Ctrl+N)', tasks: 'Add a task (Ctrl+N)', category: `${newLabel()} from its template (Ctrl+N)`, notes: 'New note (Ctrl+N)' })[app.creationContext()];
+    ({ todo: 'New To-do list from the To-do template', tasks: 'Add a task', category: `${newLabel()} from its template`, notes: 'New note' })[app.creationContext()] +
+    (isTauri() ? ' (Ctrl+N)' : ''); // browsers open a new window instead
   const openNotebook = () => app.notebooks().find((n) => n.id === app.openNotebookId());
   const inNotes = () => app.view() === 'notes';
   const navActive = (v: View) => app.view() === v;
@@ -29,7 +30,7 @@ export function Sidebar(props: { app: App }) {
   });
 
   async function newNotebook() {
-    const name = await app.promptText('New notebook', { placeholder: 'Notebook name', message: 'Saved in your NexaJot library on this computer, and copied to your backup folder (for example OneDrive) when cloud backup is on.', confirmLabel: 'Create' });
+    const name = await app.promptText('New notebook', { placeholder: 'Notebook name', message: app.notebookPlace, confirmLabel: 'Create' });
     if (!name) return;
     const nb = await app.createNotebook(name);
     app.openFilter({ kind: 'notebook', id: nb.id });
@@ -42,7 +43,7 @@ export function Sidebar(props: { app: App }) {
   return (
     <aside class="sidebar" aria-label="Navigation">
       <div class="flex items-center" style={{ gap: '10px', padding: '14px 16px 10px' }}>
-        <img src="/jotly-logo.png" alt="" width="28" height="28" style={{ 'border-radius': '7px', cursor: 'pointer' }} title="About NexaJot" onClick={() => app.openAbout()} />
+        <img src={asset('jotly-logo.png')} alt="" width="28" height="28" style={{ 'border-radius': '7px', cursor: 'pointer' }} title="About NexaJot" onClick={() => app.openAbout()} />
         <span style={{ 'font-weight': 700, 'font-size': '17px', 'letter-spacing': '-0.01em', flex: '1' }}>NexaJot</span>
         <button
           class="icon-btn"
@@ -374,7 +375,7 @@ export function Sidebar(props: { app: App }) {
         </div>
       </nav>
       <Show when={!isTauri()}>
-        <div class="mock-banner">Demo mode: data is stored in this browser only.</div>
+        <div class="web-banner">Web version: notes are stored in this browser only. <button onClick={() => app.setView('settings')}>Back up</button></div>
       </Show>
     </aside>
   );

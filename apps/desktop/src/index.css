@@ -499,7 +499,7 @@ kbd {
 .scratch { width: 100%; min-height: 160px; resize: vertical; padding: 10px 12px; background: var(--input); border: 1px solid var(--border); border-radius: var(--radius-input); line-height: 1.5; }
 .home-card { text-align: left; padding: 12px; border-radius: var(--radius-input); background: var(--surface-2); border: 1px solid var(--border); display: block; width: 100%; }
 .home-card:hover { border-color: var(--accent-text); }
-.mock-banner { font-size: var(--fs-caption); color: var(--fg-muted); padding: 6px 12px; border-top: 1px solid var(--border); }
+.web-banner { font-size: var(--fs-caption); color: var(--fg-muted); padding: 6px 12px; border-top: 1px solid var(--border); }
 
 /* Light theme: the token gradient for surfaces is tuned for dark mode */
 :root.theme-light .sidebar { background: var(--surface-2); }
@@ -721,3 +721,32 @@ body.updates { display: grid; grid-template-columns: 56px 1fr; gap: 0 18px; padd
 .updates progress[value]::-webkit-progress-value { background: var(--accent); }
 .updates-buttons { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; }
 .updates [hidden] { display: none; }
+
+/* Phones (web version): one pane at a time, under a bar with Menu and Back. */
+.mobile-bar { display: none; }
+.web-banner button { text-decoration: underline; color: inherit; }
+@media (max-width: 760px) {
+  .app-shell { flex-direction: column; height: 100dvh; --corner-space: 12px; }
+  .mobile-bar {
+    display: flex; align-items: center; gap: 4px; flex: none; height: 48px; padding: 0 8px;
+    background: var(--bg); border-bottom: 1px solid var(--border);
+  }
+  .mobile-bar button { display: inline-flex; align-items: center; height: 40px; padding: 0 12px; border-radius: 8px; font-weight: 600; }
+  .mobile-bar button[aria-pressed='true'] { background: var(--accent-alpha-20); }
+  .app-corner .icon-btn { width: 36px; height: 36px; }
+  .app-corner { top: 4px; right: 8px; }
+  .resize-handle { display: none; }
+  .sidebar, .note-list { width: 100%; flex: 1; min-height: 0; border: 0; }
+  .app-shell:not([data-pane='nav']) .sidebar,
+  .app-shell[data-pane='nav'] main > *,
+  .app-shell[data-pane='main'] .note-editor,
+  .app-shell[data-pane='note'] .note-list { display: none; }
+  .note-editor { min-height: 0; }
+  .view { min-height: 0; }
+  .view-inner { padding-top: 16px; }
+  .nav-item { height: 40px; }
+  .side-panel { position: fixed; inset: 48px 0 0; z-index: 30; width: auto; background: var(--bg); }
+  /* Smaller text makes iPhones zoom in when a field gets the focus. */
+  input:not(.title-input), select, textarea { font-size: 16px !important; }
+  .editor-inner { padding-left: 20px; padding-right: 20px; }
+}

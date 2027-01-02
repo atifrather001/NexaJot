@@ -16,6 +16,7 @@ export function SettingsView(props: { app: App }) {
   const [ai, setAi] = createSignal<{ enabled: boolean; base_url: string; model: string; features: Record<string, boolean>; max_context_bytes: number } | null>(null);
 
   async function loadAi() {
+    if (!isTauri()) return;
     try { setAi(await app.aiGetSettings()); } catch { /* optional */ }
   }
 
@@ -48,6 +49,7 @@ export function SettingsView(props: { app: App }) {
   }
 
   async function refresh() {
+    if (!isTauri()) return;
     try {
       setBackups(await app.listBackups());
       setHash(await app.logicalDbHash());
@@ -221,6 +223,7 @@ export function SettingsView(props: { app: App }) {
 
   const [clipper, setClipper] = createSignal<{ running: boolean; port: number | null; pairing_code: string | null } | null>(null);
   onMount(async () => {
+    if (!isTauri()) return;
     try {
       setClipper(await call('clipper_info'));
     } catch {
@@ -241,6 +244,7 @@ export function SettingsView(props: { app: App }) {
   const [showSnippet, setShowSnippet] = createSignal(false);
   const [showClaudeLog, setShowClaudeLog] = createSignal(false);
   const loadClaude = async () => {
+    if (!isTauri()) return;
     try {
       setClaude(await call('claude_connector_info'));
     } catch {
@@ -312,7 +316,7 @@ export function SettingsView(props: { app: App }) {
           {app.lockStatus().has_passphrase
             ? `A library passphrase is set. Encrypted notes are ${app.lockStatus().unlocked ? 'unlocked for this session' : 'locked'}.`
             : 'No library passphrase yet. Set one to encrypt notes or lock NexaJot.'}{' '}
-          Keys are derived locally with Argon2id and held only in memory while unlocked.
+          Keys are derived locally with {isTauri() ? 'Argon2id' : 'PBKDF2'} and held only in memory while unlocked.
         </div>
         <div class="flex gap-2 items-center flex-wrap">
           <Show when={!app.lockStatus().unlocked}>
@@ -405,18 +409,18 @@ export function SettingsView(props: { app: App }) {
           <button class="btn btn-sm btn-ghost" onClick={() => doExportLibrary('json')} disabled={busy()}>Export JSON backup</button>
         </div>
         <div class="text-caption text-fg-muted mt-2">
-          {isTauri() ? 'Files are saved to Downloads/NexaJot.' : 'Demo mode: exports are simulated. Run the desktop app to write real files.'}
+          {isTauri()
+            ? 'Files are saved to Downloads/NexaJot.'
+            : 'The .enex file opens in the NexaJot app and in Evernote. The JSON backup holds everything and can be restored below.'}
         </div>
       </section>
 
+      <Show when={isTauri()} fallback={<WebOnly app={app} />}>
       <section class="card mb-4">
         <div class="flex items-center justify-between mb-2">
           <div class="font-medium text-sm">Shared notebooks</div>
-          <Show when={isTauri()}>
-            <button class="btn btn-sm btn-ghost" onClick={() => app.setSharedDialog({ mode: 'open' })}>Open shared notebook…</button>
-          </Show>
+          <button class="btn btn-sm btn-ghost" onClick={() => app.setSharedDialog({ mode: 'open' })}>Open shared notebook…</button>
         </div>
-        <Show when={isTauri()} fallback={<div class="text-caption text-fg-muted">Demo mode: shared notebooks need the desktop app.</div>}>
           <div class="text-caption text-fg-muted mb-2">
             Keep a notebook in OneDrive, iCloud Drive, Google Drive or Dropbox and open it in NexaJot on several computers at once. Edits sync both ways while the app is open,
             and edits made at the same time are merged. To share a notebook, point at it in the sidebar and click the cloud icon.
@@ -429,7 +433,6 @@ export function SettingsView(props: { app: App }) {
               </div>
             )}
           </For>
-        </Show>
       </section>
 
       <section class="card mb-4">
@@ -439,7 +442,6 @@ export function SettingsView(props: { app: App }) {
             <button class="btn btn-sm btn-primary" onClick={() => backupNow()} disabled={busy()}>Back up now</button>
           </Show>
         </div>
-        <Show when={isTauri()} fallback={<div class="text-caption text-fg-muted">Demo mode: cloud backup needs the desktop app.</div>}>
           <div class="text-caption text-fg-muted mb-2">
             Pick a folder that OneDrive, iCloud Drive, Google Drive or Dropbox syncs. NexaJot copies a snapshot of your library there on a schedule, so it reaches the cloud automatically.
           </div>
@@ -518,7 +520,6 @@ export function SettingsView(props: { app: App }) {
           <div class="text-caption text-fg-muted mt-2">
             Your live library stays on this computer; snapshots go to the cloud folder on your schedule and whenever you quit NexaJot. Encrypted notes stay encrypted in snapshots and are left out of the Markdown copies. To use another Windows PC or Mac, install NexaJot there, point it at the same folder and press Restore latest. Use one computer at a time: NexaJot won't let one computer overwrite newer notes from another without asking.
           </div>
-        </Show>
       </section>
 
       <section class="card mb-4" aria-label="Web clipper">
@@ -527,7 +528,7 @@ export function SettingsView(props: { app: App }) {
           when={clipper()?.running}
           fallback={
             <div class="text-sm text-fg-muted">
-              {isTauri() ? "The web clipper isn't running. Restart NexaJot to try again." : 'Demo mode: the web clipper needs the desktop app.'}
+              The web clipper isn't running. Restart NexaJot to try again.
             </div>
           }
         >
@@ -553,8 +554,8 @@ export function SettingsView(props: { app: App }) {
       <section class="card mb-4" aria-label="Claude">
         <div class="font-medium text-sm mb-2">Claude</div>
         <Show
-          when={isTauri() && claude()}
-          fallback={<div class="text-sm text-fg-muted">Demo mode: connecting Claude needs the desktop app.</div>}
+          when={claude()}
+          fallback={<div class="text-sm text-fg-muted">Could not read Claude's settings.</div>}
         >
           <div class="text-caption text-fg-muted mb-2">
             Let Claude save notes to NexaJot. After you connect, ask Claude Desktop things like "save this to NexaJot in my Work notebook". NexaJot needs to be open while Claude saves.
@@ -623,7 +624,70 @@ export function SettingsView(props: { app: App }) {
           </Show>
         </ul>
       </section>
+      </Show>
       </div>
     </section>
+  );
+}
+
+/** Settings that only the web version has: where the notes are, and the backup file. */
+function WebOnly(props: { app: App }) {
+  const app = props.app;
+  const [busy, setBusy] = createSignal(false);
+  async function backup() {
+    setBusy(true);
+    try {
+      app.toast(`Backup saved to ${await app.exportLibrary('json')}`, 'success');
+    } catch (e) {
+      app.fail('Could not save the backup', e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function restore(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const ok = await app.confirmAction('Restore this backup?', {
+      message: `This replaces every note in this browser with the ones in ${file.name}.`,
+      confirmLabel: 'Restore',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const n = await app.restoreWebBackup(await file.text());
+      app.toast(`Restored ${n} note${n === 1 ? '' : 's'}`, 'success');
+    } catch (e) {
+      app.fail('Could not restore', e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <section class="card mb-4">
+        <div class="font-medium text-sm mb-2">Backup</div>
+        <div class="text-caption text-fg-muted mb-3">
+          Your notes are stored in this browser on this device. They are never uploaded, so they don't appear in other browsers or in the
+          NexaJot app. Clearing this site's data deletes them, and Safari can do that by itself after a week without a visit. Save a backup file now and then.
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button class="btn btn-sm btn-primary" onClick={backup} disabled={busy()}>Save a backup file</button>
+          <label class="btn btn-sm btn-ghost" style={{ cursor: 'pointer' }}>
+            Restore from a backup file
+            <input type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => void restore(e.currentTarget)} />
+          </label>
+        </div>
+      </section>
+      <section class="card mb-4">
+        <div class="font-medium text-sm mb-2">NexaJot for Mac and Windows</div>
+        <div class="text-caption text-fg-muted mb-3">
+          The app adds shared notebooks, cloud backup, the web clipper, text recognition in attachments, the AI assistant and the Claude connection. To move
+          your notes there, export all notes (.enex) above and import that file in the app.
+        </div>
+        <button class="btn btn-sm btn-ghost" onClick={() => app.openProjectUrl('https://atifrather001.github.io/NexaJot/')}>Download the app</button>
+      </section>
+    </>
   );
 }

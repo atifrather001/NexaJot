@@ -3,12 +3,13 @@
 // vite.config.ts), so nothing is downloaded and no photo leaves the computer.
 
 import type { Worker as TessWorker } from 'tesseract.js';
+import { asset } from './api';
 
 let workerPromise: Promise<TessWorker> | null = null;
 let onProgress: ((p: number, status: string) => void) | null = null;
 
 function abs(path: string): string {
-  return new URL(path, window.location.href).href;
+  return new URL(asset(path), window.location.href).href;
 }
 
 async function getWorker(): Promise<TessWorker> {
@@ -16,9 +17,9 @@ async function getWorker(): Promise<TessWorker> {
     workerPromise = (async () => {
       const { createWorker, OEM, PSM } = await import('tesseract.js');
       const w = await createWorker('eng', OEM.LSTM_ONLY, {
-        workerPath: abs('/ocr/worker.min.js'),
-        corePath: abs('/ocr/core'),
-        langPath: abs('/ocr/lang'),
+        workerPath: abs('ocr/worker.min.js'),
+        corePath: abs('ocr/core'),
+        langPath: abs('ocr/lang'),
         workerBlobURL: false,
         gzip: true,
         cacheMethod: 'none',
